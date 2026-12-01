@@ -384,8 +384,8 @@ export default function ChatPage() {
       actualPrompt += `\n\n[以下是文档《${selectedFile.name}》的完整内容]\n${selectedFile.content}\n[文档内容结束]`;
     }
 
-    const textMsgs = [
-      ...messages.map(m => ({ role: m.role, content: m.content })), 
+    const textMsgs: Message[] = [
+      ...messages, // 直接展开就行，因为 messages 本身就是 Message[] 类型
       { role: "user", content: actualPrompt }
     ];
     
