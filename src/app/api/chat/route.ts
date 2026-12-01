@@ -1,35 +1,46 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
+import { Ratelimit } from "@upstash/ratelimit";
+import { Redis } from "@upstash/redis";
 
-// 🔥 简单的内存限流缓存
-const rateLimit = new Map<string, { count: number; resetTime: number }>();
+// 🔥 初始化 Upstash Redis 限流器 (如果没有配环境变量，做个容错降级)
+let ratelimit: Ratelimit | null = null;
+if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
+  const redis = new Redis({
+    url: process.env.UPSTASH_REDIS_REST_URL,
+    token: process.env.UPSTASH_REDIS_REST_TOKEN,
+  });
+  ratelimit = new Ratelimit({
+    redis: redis,
+    limiter: Ratelimit.slidingWindow(15, "1 m"), // 1分钟最多15次
+  });
+}
 
 export async function POST(req: Request) {
-  // 🔥 1. 防刷限流逻辑 (基于 IP)
-  const ip = req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "unknown";
-  const now = Date.now();
-  const windowMs = 60 * 1000; // 1 分钟
-  const maxRequests = 15; // 每分钟最多 15 次请求
-
-  const userRecord = rateLimit.get(ip);
-  if (userRecord) {
-    if (now > userRecord.resetTime) {
-      rateLimit.set(ip, { count: 1, resetTime: now + windowMs });
-    } else {
-      if (userRecord.count >= maxRequests) {
-        return NextResponse.json({ error: "请求过于频繁，请稍后再试" }, { status: 429 });
-      }
-      userRecord.count++;
+  // 🔥 1. 企业级限流防刷 (基于 IP)
+  if (ratelimit) {
+    const ip = req.headers.get("x-forwarded-for") || "127.0.0.1";
+    const { success } = await ratelimit.limit(ip);
+    if (!success) {
+      return NextResponse.json({ error: "请求过于频繁，请休息一下" }, { status: 429 });
     }
-  } else {
-    rateLimit.set(ip, { count: 1, resetTime: now + windowMs });
   }
-  if (rateLimit.size > 1000) rateLimit.clear(); // 防止内存泄漏
 
   try {
-    // 🔥 2. 接收 systemPrompt
     const { messages, sessionId, imageDataUrl, model: reqModel, systemPrompt } = await req.json();
+    
+    // 🔥 2. 防 Payload 攻击：限制图片 Base64 的大小 (约 7MB 的 Base64 = 5MB 原图)
+    if (imageDataUrl && imageDataUrl.length > 7 * 1024 * 1024) {
+      return NextResponse.json({ error: "图片过大，服务器拒绝处理" }, { status: 413 });
+    }
+
+    // 🔥 3. 防文本注入攻击：限制单次消息长度
+    const lastUserMsg = messages[messages.length - 1];
+    if (lastUserMsg.content && lastUserMsg.content.length > 30000) {
+      return NextResponse.json({ error: "文本过长，请精简后发送" }, { status: 413 });
+    }
+
     const apiKey = process.env.VISION_API_KEY;
     const baseURL = process.env.VISION_BASE_URL;
     
@@ -52,7 +63,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "无权访问" }, { status: 403 });
     }
 
-    const lastUserMsg = messages[messages.length - 1];
     let userTextContent = lastUserMsg.content || "请分析这张图片";
     if (imageDataUrl) userTextContent = `[发送了一张图片] ${userTextContent}`;
 
@@ -67,7 +77,6 @@ export async function POST(req: Request) {
       });
     }
 
-    // 🔥 3. 构造 messages 数组（插入 System Prompt）
     const apiMessages: any[] = [];
     if (systemPrompt) {
       apiMessages.push({ role: "system", content: systemPrompt });

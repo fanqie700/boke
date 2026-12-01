@@ -28,12 +28,14 @@ model ChatSession {
 
 model Message {
   id        String      @id @default(cuid())
-  role      String      // "user" 或 "assistant"
+  role      String      
   content   String
   createdAt DateTime    @default(now())
   
   sessionId String
   session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId]) // 👈 新增：性能优化，加速查询
 }
 
 // ==========================================

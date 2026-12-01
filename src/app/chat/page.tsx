@@ -6,17 +6,22 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 import "highlight.js/styles/github-dark.css";
-import { toast } from "sonner"; // 🔥 引入 Toast
+import { toast } from "sonner";
 
 type Message = { role: "user" | "assistant"; content: string };
 type Session = { id: string; title: string };
 type UploadedFile = { name: string; size: number; content: string };
 
-// 🔥 预设角色
 const roles = [
   { id: "default", name: "默认助手", prompt: "你是一个乐于助人的 AI 助手。" },
   { id: "resume", name: "简历专家", prompt: "你是一个拥有 10 年经验的资深 HR 和技术面试官。请帮我用 STAR 法则和专业术语，深度优化用户的简历内容，使其更具竞争力。" },
   { id: "coder", name: "代码审查", prompt: "你是一个极其严苛的资深前端架构师。请帮我审查我提供的代码，指出性能瓶颈、潜在的 Bug、以及不符合最佳实践的写法，并给出重构后的代码。" },
+];
+
+const welcomePrompts = [
+  { title: "👨‍💻 前端代码审查", desc: "帮我审查一段 React 代码", text: "你是一个资深前端专家。请帮我审查以下 React 代码，指出潜在的性能问题并给出优化建议：\n\n" },
+  { title: "📝 简历亮点提取", desc: "帮我用 STAR 法则优化简历", text: "你是一个资深的 HR 和技术面试官。请帮我将以下项目经历用 STAR 法则（情境、任务、行动、结果）重新包装，使其更具专业感和说服力：\n\n" },
+  { title: "🤖 解释复杂概念", desc: "用通俗易懂的话解释技术", text: "请用通俗易懂、生动形象的语言，向一个刚入行的前端新手解释什么是「防抖」和「节流」，并给出代码示例。" },
 ];
 
 const CodeBlock = ({ language, children }: { language: string; children: any }) => {
@@ -32,7 +37,7 @@ const CodeBlock = ({ language, children }: { language: string; children: any }) 
   const handleCopy = () => {
     navigator.clipboard.writeText(codeString);
     setCopied(true);
-    toast.success("代码已复制"); // 🔥 替换 alert
+    toast.success("代码已复制");
     setTimeout(() => setCopied(false), 2000);
   };
 
@@ -47,7 +52,7 @@ const CodeBlock = ({ language, children }: { language: string; children: any }) 
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    toast.success("代码已下载"); // 🔥 替换 alert
+    toast.success("代码已下载");
   };
 
   return (
@@ -88,8 +93,6 @@ export default function ChatPage() {
   const [isChatListOpen, setIsChatListOpen] = useState(false);
   const [isChatListCollapsed, setIsChatListCollapsed] = useState(false);
   const [selectedModel, setSelectedModel] = useState("glm-4-flash");
-  
-  // 🔥 角色状态
   const [selectedRole, setSelectedRole] = useState("default");
 
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -100,6 +103,9 @@ export default function ChatPage() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  
+  // 🔥 新增：防抖 Ref，防止卡片连点触发多次请求
+  const isSendingRef = useRef(false);
   const isComposingRef = useRef(false);
 
   const getClientId = () => {
@@ -198,6 +204,7 @@ export default function ChatPage() {
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
       setLoading(false);
+      isSendingRef.current = false;
     }
   };
 
@@ -206,7 +213,7 @@ export default function ChatPage() {
     if (!file) return;
     
     if (file.type.startsWith("image/")) {
-      if (file.size > 5 * 1024 * 1024) return toast.error("图片大小不能超过 5MB"); // 🔥 替换 alert
+      if (file.size > 5 * 1024 * 1024) return toast.error("图片大小不能超过 5MB");
       const reader = new FileReader();
       reader.onload = (event) => setSelectedImage(event.target?.result as string);
       reader.readAsDataURL(file);
@@ -240,10 +247,10 @@ export default function ChatPage() {
       }
 
       setSelectedFile({ name: file.name, size: file.size, content: text });
-      toast.success(`成功解析文件：${file.name}`); // 🔥 成功提示
+      toast.success(`成功解析文件：${file.name}`);
     } catch (err: any) {
       console.error(err);
-      toast.error("解析文件失败：" + err.message); // 🔥 替换 alert
+      toast.error("解析文件失败：" + err.message);
     } finally {
       setLoading(false);
       if (fileInputRef.current) fileInputRef.current.value = ""; 
@@ -252,7 +259,7 @@ export default function ChatPage() {
 
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text);
-    toast.success("已复制到剪贴板"); // 🔥 替换 alert
+    toast.success("已复制到剪贴板");
   };
 
   const handleDownloadMarkdown = (content: string) => {
@@ -265,7 +272,7 @@ export default function ChatPage() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    toast.success("回答已下载"); // 🔥 替换 alert
+    toast.success("回答已下载");
   };
 
   const handleNewChat = async () => {
@@ -295,9 +302,8 @@ export default function ChatPage() {
 
   async function sendChatRequest(msgs: Message[], activeId: string, img: string | null = null) {
     setLoading(true);
+    isSendingRef.current = true; // 🔥 锁定状态
     abortControllerRef.current = new AbortController();
-
-    // 🔥 获取当前角色的 prompt
     const currentRole = roles.find(r => r.id === selectedRole);
 
     try {
@@ -309,14 +315,14 @@ export default function ChatPage() {
           sessionId: activeId,
           imageDataUrl: img,
           model: selectedModel,
-          systemPrompt: currentRole?.prompt // 🔥 传给后端
+          systemPrompt: currentRole?.prompt 
         }),
         signal: abortControllerRef.current.signal,
       });
 
       if (!res.ok || !res.body) {
         if (res.status === 429) {
-          toast.error("请求过于频繁，请稍后再试"); // 🔥 处理 429 限流
+          toast.error("请求过于频繁，请稍后再试"); 
           throw new Error("限流");
         }
         throw new Error("请求失败");
@@ -325,6 +331,10 @@ export default function ChatPage() {
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let aiContent = "";
+      
+      // 🔥 性能优化：节流渲染，防止高频触发 React 重渲染
+      let lastRenderTime = 0;
+      const RENDER_INTERVAL = 50; // 每 50ms 才渲染一次
 
       while (true) {
         const { done, value } = await reader.read();
@@ -332,10 +342,23 @@ export default function ChatPage() {
         const chunk = decoder.decode(value, { stream: true });
         aiContent += chunk;
 
-        setMessages((prev) => {
-          const last = prev[prev.length - 1];
-          return [...prev.slice(0, -1), { ...last, content: aiContent }];
-        });
+        const now = Date.now();
+        // 如果距离上次渲染超过 50ms，或者流结束了，才去更新 UI
+        if (now - lastRenderTime > RENDER_INTERVAL || done) {
+          lastRenderTime = now;
+          
+          setMessages((prev) => {
+            const newMsgs = [...prev];
+            let lastAssistantIndex = newMsgs.length - 1;
+            while (lastAssistantIndex >= 0 && newMsgs[lastAssistantIndex].role !== "assistant") {
+              lastAssistantIndex--;
+            }
+            if (lastAssistantIndex >= 0) {
+              newMsgs[lastAssistantIndex] = { ...newMsgs[lastAssistantIndex], content: aiContent };
+            }
+            return newMsgs;
+          });
+        }
         
         if (showScrollButtons.bottom === false) scrollToBottom();
       }
@@ -347,13 +370,17 @@ export default function ChatPage() {
       }
     } finally {
       setLoading(false);
+      isSendingRef.current = false; // 🔥 解锁状态
       abortControllerRef.current = null;
     }
   }
 
-  async function handleSubmit(e?: FormEvent) {
+  // 🔥 修复：支持直接传入文字（解决卡片连点 Bug）
+  async function handleSubmit(e?: FormEvent, directText?: string) {
     if (e) e.preventDefault();
-    if ((!input.trim() && !selectedImage && !selectedFile) || loading || fetchingHistory) return;
+    const textToSend = directText !== undefined ? directText : input;
+    
+    if ((!textToSend.trim() && !selectedImage && !selectedFile) || loading || fetchingHistory || isSendingRef.current) return;
 
     let activeId = currentSessionId;
     if (!activeId) {
@@ -369,8 +396,7 @@ export default function ChatPage() {
       setCurrentSessionId(activeId);
     }
 
-    // 前端展示用
-    let displayContent = input;
+    let displayContent = textToSend;
     if (selectedImage) displayContent += `\n\n![上传的图片](${selectedImage})`;
     if (selectedFile) displayContent += `\n\n📎 **已上传附件：${selectedFile.name}**`;
     if (!displayContent.trim()) displayContent = "请分析我上传的内容";
@@ -378,14 +404,13 @@ export default function ChatPage() {
     const newMessages = [...messages, { role: "user", content: displayContent } as Message];
     setMessages([...newMessages, { role: "assistant", content: "" }]);
     
-    // 发给后端用
-    let actualPrompt = input || "请分析我上传的内容";
+    let actualPrompt = textToSend || "请分析我上传的内容";
     if (selectedFile) {
       actualPrompt += `\n\n[以下是文档《${selectedFile.name}》的完整内容]\n${selectedFile.content}\n[文档内容结束]`;
     }
 
     const textMsgs: Message[] = [
-      ...messages, // 直接展开就行，因为 messages 本身就是 Message[] 类型
+      ...messages, 
       { role: "user", content: actualPrompt }
     ];
     
@@ -394,7 +419,7 @@ export default function ChatPage() {
     setSelectedImage(null);
     setSelectedFile(null);
 
-    await sendChatRequest(textMsgs, activeId!, currentImage); // 加一个感叹号 !
+    await sendChatRequest(textMsgs, activeId!, currentImage);
   }
 
   const handleEditSubmit = async (e: FormEvent, index: number) => {
@@ -405,6 +430,17 @@ export default function ChatPage() {
     setMessages([...newMessages, { role: "assistant", content: "" }]);
     setEditingIndex(null);
     await sendChatRequest(newMessages, currentSessionId, null);
+  };
+
+  const handleRegenerate = async () => {
+    if (loading || !currentSessionId || messages.length < 2) return;
+    const lastUserMsgIndex = messages.map(m => m.role).lastIndexOf("user");
+    if (lastUserMsgIndex === -1) return;
+
+    const truncatedMessages = messages.slice(0, lastUserMsgIndex + 1);
+    setMessages([...truncatedMessages, { role: "assistant", content: "" }]);
+
+    await sendChatRequest(truncatedMessages, currentSessionId, null);
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -506,15 +542,43 @@ export default function ChatPage() {
 
         <main ref={mainScrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto p-4 md:p-8 pt-16 md:pt-20 scroll-smooth relative">
           <div className="max-w-3xl mx-auto space-y-6 pb-20">
+            
+            {/* 快捷提问卡片 */}
             {messages.length === 0 && !fetchingHistory && (
-              <div className="text-center text-gray-400 mt-32">
-                <h3 className="text-2xl font-medium mb-2">有什么我可以帮你的？</h3>
-                <p className="text-sm">支持发送文字、图片，或上传 PDF/Word 让我帮你改简历、写报告</p>
+              <div className="mt-16 flex flex-col items-center animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <div className="w-16 h-16 bg-blue-100 dark:bg-blue-900/30 text-blue-600 rounded-full flex items-center justify-center mb-6 shadow-sm">
+                  <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                </div>
+                <h3 className="text-2xl font-bold mb-2 text-gray-800 dark:text-gray-100">Yiming AI 助手</h3>
+                <p className="text-sm text-gray-500 mb-8">你可以发文字、传图片，或者试试下面这些提问：</p>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-2xl px-4">
+                  {welcomePrompts.map((prompt, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => {
+                        // 只填入输入框，不直接发送
+                        setInput(prompt.text);
+                        // （可选）让输入框自动获取焦点
+                        setTimeout(() => {
+                          const textarea = document.querySelector('textarea');
+                          if (textarea) textarea.focus();
+                        }, 50);
+                      }}
+                      disabled={loading}
+                      className="p-4 text-left border border-gray-200 dark:border-gray-800 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800/50 hover:border-blue-300 dark:hover:border-blue-700 transition-all shadow-sm group disabled:opacity-50"
+                    >
+                      <div className="font-semibold text-gray-800 dark:text-gray-200 mb-1 group-hover:text-blue-600 dark:group-hover:text-blue-400">{prompt.title}</div>
+                      <div className="text-xs text-gray-500">{prompt.desc}</div>
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
             
             {messages.map((msg, index) => {
               const userMsgIndex = messages.slice(0, index).filter(m => m.role === "user").length;
+              const isLastMessage = index === messages.length - 1;
               return (
                 <div key={index} id={`msg-anchor-${userMsgIndex}`} className="scroll-mt-24">
                   {msg.role === "user" ? (
@@ -559,14 +623,14 @@ export default function ChatPage() {
                       <div className="prose prose-sm md:prose-base max-w-none dark:prose-invert text-gray-800 dark:text-gray-200">
                         <MarkdownRender content={msg.content} />
                         
-                        {loading && index === messages.length - 1 && msg.content === "" && (
+                        {loading && isLastMessage && msg.content === "" && (
                            <div className="flex space-x-1 items-center h-4 mt-2">
                              <div className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce"></div>
                              <div className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
                              <div className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.4s' }}></div>
                            </div>
                         )}
-                        {loading && index === messages.length - 1 && msg.content !== "" && (
+                        {loading && isLastMessage && msg.content !== "" && (
                           <span className="inline-block w-2 h-4 ml-1 bg-blue-500 animate-pulse align-middle" />
                         )}
                       </div>
@@ -576,6 +640,11 @@ export default function ChatPage() {
                           <button onClick={() => handleCopy(msg.content)} className="flex items-center gap-1 px-2 py-1 text-xs text-gray-500 hover:text-blue-500 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded shadow-sm transition-colors" title="复制回答">
                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>复制
                           </button>
+                          {isLastMessage && (
+                            <button onClick={handleRegenerate} className="flex items-center gap-1 px-2 py-1 text-xs text-gray-500 hover:text-blue-500 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded shadow-sm transition-colors" title="重新生成回答">
+                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>重新生成
+                            </button>
+                          )}
                           <button onClick={() => handleDownloadMarkdown(msg.content)} className="flex items-center gap-1 px-2 py-1 text-xs text-gray-500 hover:text-blue-500 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded shadow-sm transition-colors" title="下载为 Markdown 文档">
                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>下载
                           </button>
@@ -609,7 +678,7 @@ export default function ChatPage() {
             <div className="flex flex-wrap gap-2 mb-2">
               {selectedImage && (
                 <div className="relative group/img">
-                  <img src={selectedImage} alt="preview" className="h-20 w-auto rounded-lg object-cover border border-gray-200 dark:border-gray-700 cursor-pointer hover:opacity-80 transition-opacity" onClick={() => setIsImageModalOpen(true)} />
+                  <img src={selectedImage} loading="lazy" alt="preview" className="h-20 w-auto rounded-lg object-cover border border-gray-200 dark:border-gray-700 cursor-pointer hover:opacity-80 transition-opacity" onClick={() => setIsImageModalOpen(true)} />
                   <button onClick={() => setSelectedImage(null)} className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shadow-md opacity-0 group-hover/img:opacity-100 transition-opacity">&times;</button>
                 </div>
               )}
@@ -629,7 +698,6 @@ export default function ChatPage() {
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-2 bg-gray-50 dark:bg-gray-900 p-2 rounded-2xl border border-gray-200 dark:border-gray-700 focus-within:ring-2 focus-within:ring-blue-500 transition-all shadow-sm">
               
-              {/* 🔥 角色切换区域 */}
               <div className="flex gap-2 px-2 pt-2 overflow-x-auto scrollbar-hide">
                 {roles.map((role) => (
                   <button
