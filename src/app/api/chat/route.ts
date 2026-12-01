@@ -44,14 +44,33 @@ export async function POST(req: Request) {
     const apiKey = process.env.VISION_API_KEY;
     const baseURL = process.env.VISION_BASE_URL;
     
+    const modelVisionMap: Record<string, string> = {
+      "glm-5.3-flashx": "glm-5.3v-flashx",
+      "glm-5.3-flash": "glm-5.3v-flash",
+      "glm-4-flash": "glm-4v-flash",
+      "glm-4-air": "glm-4v-plus",
+      "glm-4-plus": "glm-4v-plus",
+    };
+
+    const searchModels = ["search-std", "search-pro", "search-pro-quark", "search-pro-sogou"];
+    const premiumModels = ["glm-5.3-flashx", "glm-5.3-flash", "search-std", "search-pro", "search-pro-quark", "search-pro-sogou"];
+
     let model = reqModel || "glm-4-flash";
-    if (imageDataUrl) {
-      if (model === "glm-4-flash") model = "glm-4v-flash";
-      else if (model === "glm-4-air" || model === "glm-4-plus") model = "glm-4v-plus";
+    if (imageDataUrl && modelVisionMap[model]) {
+      model = modelVisionMap[model];
+    }
+
+    if (searchModels.includes(model) && imageDataUrl) {
+      return NextResponse.json({ error: "联网搜索模型暂不支持图片，请切换到其他模型" }, { status: 400 });
     }
 
     const authSession = await auth();
     const userId = authSession?.user?.id;
+
+    // 🔥 高级模型需要登录后才能使用（admin 也是登录用户，自动放行）
+    if (premiumModels.includes(reqModel) && !userId) {
+      return NextResponse.json({ error: "该模型需要登录后使用" }, { status: 403 });
+    }
 
     if (!apiKey || !baseURL || !sessionId) {
       return NextResponse.json({ error: "缺少配置或 sessionId" }, { status: 400 });

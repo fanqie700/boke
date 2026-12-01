@@ -25,6 +25,18 @@ const welcomePrompts = [
   { title: "🤖 解释复杂概念", desc: "用通俗易懂的话解释技术", text: "请用通俗易懂、生动形象的语言，向一个刚入行的前端新手解释什么是「防抖」和「节流」，并给出代码示例。" },
 ];
 
+const modelOptions = [
+  { id: "glm-4-flash", name: "GLM-4 Flash", premium: false },
+  { id: "glm-4-air", name: "GLM-4 Air", premium: false },
+  { id: "glm-4-plus", name: "GLM-4 Plus (旗舰)", premium: false },
+  { id: "glm-5.3-flashx", name: "GLM-5.3 FlashX (极速)", premium: true },
+  { id: "glm-5.3-flash", name: "GLM-5.3 Flash", premium: true },
+  { id: "search-pro", name: "Search Pro (联网)", premium: true },
+  { id: "search-std", name: "Search Std (联网)", premium: true },
+  { id: "search-pro-quark", name: "Search Quark (夸克)", premium: true },
+  { id: "search-pro-sogou", name: "Search Sogou (搜狗)", premium: true },
+];
+
 const CodeBlock = memo(({ language, children }: { language: string; children: any }) => {
   const [copied, setCopied] = useState(false);
   const extractText = (nodes: any): string => {
@@ -53,6 +65,7 @@ CodeBlock.displayName = "CodeBlock";
 
 export default function ChatPage() {
   const { status } = useSession();
+  const isAuthed = status === "authenticated";
   
   const [sessions, setSessions] = useState<Session[]>([]);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
@@ -67,6 +80,13 @@ export default function ChatPage() {
   const [isChatListOpen, setIsChatListOpen] = useState(false);
   const [isChatListCollapsed, setIsChatListCollapsed] = useState(false);
   const [selectedModel, setSelectedModel] = useState("glm-4-flash");
+
+  // 未登录时若选中的是高级模型，自动退回基础模型（防止退出登录后残留）
+  useEffect(() => {
+    if (!isAuthed && modelOptions.find((m) => m.id === selectedModel)?.premium) {
+      setSelectedModel("glm-4-flash");
+    }
+  }, [isAuthed, selectedModel]);
   const [selectedRole, setSelectedRole] = useState("default");
 
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -310,6 +330,10 @@ export default function ChatPage() {
           toast.error("请求过于频繁，请稍后再试"); 
           throw new Error("限流");
         }
+        if (res.status === 403) {
+          toast.error("该模型需要登录后使用，请先登录");
+          throw new Error("需登录");
+        }
         throw new Error("请求失败");
       }
 
@@ -351,7 +375,7 @@ export default function ChatPage() {
       }
       loadSessions();
     } catch (error: any) {
-      if (error.name !== "AbortError" && error.message !== "限流") {
+      if (error.name !== "AbortError" && error.message !== "限流" && error.message !== "需登录") {
         console.error(error);
         toast.error("网络异常或服务器错误");
       }
@@ -475,8 +499,9 @@ export default function ChatPage() {
           <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>记录
         </button>
         <select value={selectedModel} onChange={(e) => setSelectedModel(e.target.value)} className="bg-transparent border-none text-sm font-medium text-gray-800 dark:text-gray-200 focus:outline-none">
-          <option value="glm-4-flash">Flash</option>
-          <option value="glm-4-plus">Plus</option>
+          {modelOptions.map((m) => (
+            <option key={m.id} value={m.id} disabled={m.premium && !isAuthed}>{m.premium && !isAuthed ? "🔒 " : ""}{m.name}</option>
+          ))}
         </select>
         <div className="w-16"></div>
       </div>
@@ -520,9 +545,16 @@ export default function ChatPage() {
             )}
            </div>
            <select value={selectedModel} onChange={(e) => setSelectedModel(e.target.value)} className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-1.5 text-sm font-medium focus:outline-none shadow-sm cursor-pointer">
-            <option value="glm-4-flash">GLM-4 Flash (极速/免费)</option>
-            <option value="glm-4-air">GLM-4 Air</option>
-            <option value="glm-4-plus">GLM-4 Plus (旗舰)</option>
+            <optgroup label="基础模型（无需登录）">
+              {modelOptions.filter(m => !m.premium).map((m) => (
+                <option key={m.id} value={m.id}>{m.name}</option>
+              ))}
+            </optgroup>
+            <optgroup label={isAuthed ? "高级模型（已解锁）" : "高级模型（需登录）"}>
+              {modelOptions.filter(m => m.premium).map((m) => (
+                <option key={m.id} value={m.id} disabled={!isAuthed}>{isAuthed ? "" : "🔒 "}{m.name}</option>
+              ))}
+            </optgroup>
           </select>
         </div>
 

@@ -9,6 +9,7 @@
 "use client";
 
 import { useSession, signIn, signOut } from "next-auth/react";
+import Link from "next/link";
 
 export function UserMenu() {
   const { data: session, status } = useSession();
@@ -41,11 +42,19 @@ export function UserMenu() {
   }
 
   return (
-    <button
-      onClick={() => signIn("github")}
-      className="px-4 py-2 bg-gray-900 text-white text-sm rounded-lg hover:bg-black transition-colors"
-    >
-      使用 GitHub 登录
-    </button>
+    <div className="flex flex-col gap-2 w-full">
+      <button
+        onClick={() => signIn("github")}
+        className="px-4 py-2 bg-gray-900 text-white text-sm rounded-lg hover:bg-black transition-colors"
+      >
+        使用 GitHub 登录
+      </button>
+      <Link
+        href="/login"
+        className="px-4 py-2 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 text-sm rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-center"
+      >
+        邮箱登录 / 注册
+      </Link>
+    </div>
   );
 }

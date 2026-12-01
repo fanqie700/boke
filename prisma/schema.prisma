@@ -48,6 +48,7 @@ model User {
   email         String?       @unique
   emailVerified DateTime?
   image         String?
+  password      String?       // 邮箱注册用户的密码哈希（GitHub 用户为 null）
   
   // 权限控制：默认是普通用户，你可以在数据库里手动把自己改成 "ADMIN"
   role          String        @default("USER") 
