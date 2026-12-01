@@ -394,7 +394,7 @@ export default function ChatPage() {
     setSelectedImage(null);
     setSelectedFile(null);
 
-    await sendChatRequest(textMsgs, activeId, currentImage);
+    await sendChatRequest(textMsgs, activeId!, currentImage); // 加一个感叹号 !
   }
 
   const handleEditSubmit = async (e: FormEvent, index: number) => {
