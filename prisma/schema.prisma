@@ -1,25 +1,94 @@
+// prisma/schema.prisma
+
 generator client {
   provider = "prisma-client"
-  output   = "../src/generated/prisma"  // 指定客户端生成到项目中的位置
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
   provider = "sqlite"
 }
 
-model Session {
+// ==========================================
+// 1. 业务核心表：聊天会话与消息
+// ==========================================
+
+model ChatSession {
   id        String    @id @default(cuid())
   title     String    @default("新对话")
+  
+  // 隔离机制：访客用 clientId，登录用户用 userId
+  clientId  String? 
+  userId    String?   
+  user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   messages  Message[]
 }
 
 model Message {
-  id        String   @id @default(cuid())
-  role      String   // "user" 或 "assistant"
+  id        String      @id @default(cuid())
+  role      String      // "user" 或 "assistant"
   content   String
-  createdAt DateTime @default(now())
+  createdAt DateTime    @default(now())
+  
   sessionId String
-  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+// ==========================================
+// 2. NextAuth 鉴权标准表 (勿动)
+// ==========================================
+
+model User {
+  id            String        @id @default(cuid())
+  name          String?
+  email         String?       @unique
+  emailVerified DateTime?
+  image         String?
+  
+  // 权限控制：默认是普通用户，你可以在数据库里手动把自己改成 "ADMIN"
+  role          String        @default("USER") 
+  
+  accounts      Account[]
+  sessions      Session[]     // NextAuth 的登录状态
+  chatSessions  ChatSession[] // 用户的聊天记录
+  createdAt     DateTime      @default(now())
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
 }

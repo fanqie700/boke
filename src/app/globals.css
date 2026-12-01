@@ -1,5 +1,6 @@
 @import "tailwindcss";
-
+/* 👇 告诉 Tailwind v4，暗黑模式由 class 控制（而不是系统偏好） */
+@custom-variant dark (&:where(.dark, .dark *));
 :root {
   --background: #ffffff;
   --foreground: #171717;
@@ -23,4 +24,18 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+/* 适配 iPhone 底部安全区 */
+.pb-safe {
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 768px) {
+  .pb-safe {
+    padding-bottom: 1.5rem;
+  }
+}
+@keyframes loading {
+  0% { width: 0%; }
+  100% { width: 100%; }
 }
