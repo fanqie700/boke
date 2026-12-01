@@ -129,19 +129,27 @@ export async function GET() {
 }
 
 export async function DELETE(req: Request) {
-  const authSession = await auth();
-  if (!authSession?.user?.id) {
-    return NextResponse.json({ error: "需要登录" }, { status: 403 });
+  try {
+    const authSession = await auth();
+    if (!authSession?.user?.id) {
+      return NextResponse.json({ error: "需要登录" }, { status: 403 });
+    }
+
+    const { id } = await req.json();
+    if (!id || typeof id !== "string") {
+      return NextResponse.json({ error: "缺少记录 ID" }, { status: 400 });
+    }
+
+    await prisma.imageRecord.deleteMany({
+      where: { id, userId: authSession.user.id },
+    });
+
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.error("[image-gen DELETE] 失败:", err);
+    return NextResponse.json(
+      { error: "删除失败", details: String(err) },
+      { status: 500 }
+    );
   }
-
-  const { id } = await req.json();
-  if (!id || typeof id !== "string") {
-    return NextResponse.json({ error: "缺少记录 ID" }, { status: 400 });
-  }
-
-  await prisma.imageRecord.deleteMany({
-    where: { id, userId: authSession.user.id },
-  });
-
-  return NextResponse.json({ success: true });
 }

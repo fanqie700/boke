@@ -69,6 +69,7 @@ export default function ImagePage() {
   }, [isAuthed]);
 
   const handleDelete = async (id: string) => {
+    const backup = results;
     setResults((prev) => prev.filter((r) => r.id !== id));
     try {
       const res = await fetch("/api/image-gen", {
@@ -76,13 +77,16 @@ export default function ImagePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
       });
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toast.error("删除失败");
+        setResults(backup);
+        toast.error(data.error || "删除失败");
         return;
       }
       toast.success("已删除");
     } catch {
-      toast.error("删除失败");
+      setResults(backup);
+      toast.error("删除失败，请稍后重试");
     }
   };
 
