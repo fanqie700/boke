@@ -144,9 +144,11 @@ export default function ChatPage() {
         const res = await fetch(`/api/sessions/${currentSessionId}/messages`);
         if (!res.ok) throw new Error("请求失败");
         const data = await res.json();
-        if (Array.isArray(data)) setMessages(data);
+        if (!isSendingRef.current && Array.isArray(data)) {
+          setMessages(data);
+        }
       } catch (err) {
-        setMessages([]); 
+        if (!isSendingRef.current) setMessages([]);
       } finally {
         setFetchingHistory(false);
       }
@@ -338,6 +340,8 @@ export default function ChatPage() {
             }
             if (lastAssistantIndex >= 0) {
               newMsgs[lastAssistantIndex] = { ...newMsgs[lastAssistantIndex], content: aiContent };
+            } else {
+              newMsgs.push({ role: "assistant", content: aiContent });
             }
             return newMsgs;
           });
@@ -710,7 +714,7 @@ export default function ChatPage() {
                   onCompositionStart={() => { isComposingRef.current = true; }}
                   onCompositionEnd={() => { isComposingRef.current = false; }}
                   placeholder="给 AI 发送消息，或上传简历/文档让我帮你修改..."
-                  className="w-full bg-transparent border-none outline-none resize-none py-3 px-2 max-h-32 text-sm md:text-base text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500"
+                  className="w-full bg-transparent border-none outline-none resize-none py-3 px-2 max-h-32 text-base text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500"
                   rows={1}
                   style={{ minHeight: '44px' }}
                   disabled={loading || fetchingHistory}
