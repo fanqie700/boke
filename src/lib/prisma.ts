@@ -1,16 +1,13 @@
-// src/lib/prisma.ts
-import { PrismaClient } from "../generated/prisma/client"; 
-// 注意这里：Sqlite3，而不是 SQLite3
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaClient } from '../generated/prisma/client'
+import { PrismaPg } from '@prisma/adapter-pg'
 
-const adapter = new PrismaBetterSqlite3({
-  url: process.env.DATABASE_URL!,
-});
+// 应用程序运行时，使用 DATABASE_URL（6543 端口，连接池）
+const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL })
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-export const prisma = globalForPrisma.prisma ?? new PrismaClient({ adapter });
+export const prisma = globalForPrisma.prisma ?? new PrismaClient({ adapter })
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
