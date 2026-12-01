@@ -56,7 +56,23 @@ model User {
   accounts      Account[]
   sessions      Session[]     // NextAuth 的登录状态
   chatSessions  ChatSession[] // 用户的聊天记录
+  imageRecords  ImageRecord[] // 用户的绘图记录
   createdAt     DateTime      @default(now())
+}
+
+model ImageRecord {
+  id        String   @id @default(cuid())
+  prompt    String
+  size      String
+  model     String
+  url       String
+
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
 
 model Account {

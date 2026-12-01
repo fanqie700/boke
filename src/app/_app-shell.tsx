@@ -23,6 +23,7 @@ export default function AppShell({
   const navItems = [
     { name: "关于我", icon: "🏠", path: "/" },
     { name: "AI 实验室", icon: "💬", path: "/chat" },
+    { name: "AI 绘画", icon: "🎨", path: "/image" },
   ];
 
   return (
