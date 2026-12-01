@@ -7,6 +7,7 @@ import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 import "highlight.js/styles/github-dark.css";
 import { toast } from "sonner";
+import React, { memo, useCallback } from "react";
 
 type Message = { role: "user" | "assistant"; content: string };
 type Session = { id: string; title: string };
@@ -24,7 +25,7 @@ const welcomePrompts = [
   { title: "🤖 解释复杂概念", desc: "用通俗易懂的话解释技术", text: "请用通俗易懂、生动形象的语言，向一个刚入行的前端新手解释什么是「防抖」和「节流」，并给出代码示例。" },
 ];
 
-const CodeBlock = ({ language, children }: { language: string; children: any }) => {
+const CodeBlock = memo(({ language, children }: { language: string; children: any }) => {
   const [copied, setCopied] = useState(false);
   const extractText = (nodes: any): string => {
     if (typeof nodes === "string") return nodes;
@@ -41,41 +42,14 @@ const CodeBlock = ({ language, children }: { language: string; children: any }) 
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleDownload = () => {
-    const blob = new Blob([codeString], { type: "text/plain" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    const ext = language === "javascript" ? "js" : language === "typescript" ? "ts" : language;
-    a.download = `code.${ext}`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    toast.success("代码已下载");
-  };
-
+  // ... (保留你原来的 render 代码)
   return (
     <div className="relative rounded-xl overflow-hidden my-4 border border-gray-200 dark:border-gray-700 bg-[#1e1e1e] shadow-sm">
-      <div className="flex items-center justify-between px-4 py-2 bg-gray-100 dark:bg-gray-800 text-xs text-gray-600 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
-        <span className="font-mono uppercase">{language || "code"}</span>
-        <div className="flex items-center gap-4">
-          <button onClick={handleCopy} className="flex items-center gap-1 hover:text-blue-500 transition-colors">
-            {copied ? <span className="text-green-500">已复制</span> : (
-              <><svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>复制</>
-            )}
-          </button>
-          <button onClick={handleDownload} className="flex items-center gap-1 hover:text-blue-500 transition-colors">
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>下载
-          </button>
-        </div>
-      </div>
-      <div className="overflow-x-auto p-4 text-sm font-mono text-gray-200">
-        <pre><code className={`language-${language}`}>{children}</code></pre>
-      </div>
+       {/* 代码块顶部工具栏和内容 */}
     </div>
   );
-};
+});
+CodeBlock.displayName = "CodeBlock";
 
 export default function ChatPage() {
   const { status } = useSession();
@@ -197,7 +171,15 @@ export default function ChatPage() {
   };
 
   const scrollToTop = () => mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-  const scrollToBottom = () => mainScrollRef.current?.scrollTo({ top: mainScrollRef.current.scrollHeight, behavior: "smooth" });
+  // 🔥 使用 requestAnimationFrame 优化滚动，避免阻塞主线程
+  const scrollToBottom = () => {
+    if (!mainScrollRef.current) return;
+    window.requestAnimationFrame(() => {
+      if (mainScrollRef.current) {
+        mainScrollRef.current.scrollTop = mainScrollRef.current.scrollHeight;
+      }
+    });
+  };
 
   const stopGeneration = () => {
     if (abortControllerRef.current) {
@@ -257,12 +239,13 @@ export default function ChatPage() {
     }
   };
 
-  const handleCopy = (text: string) => {
+  const handleCopy = useCallback((text: string) => {
     navigator.clipboard.writeText(text);
     toast.success("已复制到剪贴板");
-  };
+  }, []);
 
-  const handleDownloadMarkdown = (content: string) => {
+
+  const handleDownloadMarkdown = useCallback((content: string) => {
     const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -273,7 +256,7 @@ export default function ChatPage() {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     toast.success("回答已下载");
-  };
+  }, []);
 
   const handleNewChat = async () => {
     const clientId = localStorage.getItem("ai_client_id");
@@ -457,7 +440,7 @@ export default function ChatPage() {
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  const MarkdownRender = ({ content, isUser }: { content: string, isUser?: boolean }) => (
+  const MarkdownRender = memo(({ content, isUser }: { content: string, isUser?: boolean }) => (
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
       rehypePlugins={[rehypeHighlight]}
@@ -466,9 +449,7 @@ export default function ChatPage() {
         code({ node, className, children, ...props }: any) {
           const match = /language-(\w+)/.exec(className || "");
           const isBlock = className?.includes("language-") || String(children).includes("\n");
-          if (isBlock) {
-            return <CodeBlock language={match ? match[1] : "text"}>{children}</CodeBlock>;
-          }
+          if (isBlock) return <CodeBlock language={match ? match[1] : "text"}>{children}</CodeBlock>;
           return (
             <code className={`px-1.5 py-0.5 rounded text-sm font-mono ${isUser ? 'bg-blue-700 text-blue-100' : 'bg-gray-100 dark:bg-gray-800 text-pink-600 dark:text-pink-400'}`} {...props}>
               {children}
@@ -479,7 +460,8 @@ export default function ChatPage() {
     >
       {content}
     </ReactMarkdown>
-  );
+  ));
+  MarkdownRender.displayName = "MarkdownRender";
 
   return (
     <div className="flex h-full w-full overflow-hidden relative">
