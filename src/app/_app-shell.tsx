@@ -1,3 +1,10 @@
+/*
+ * @Description: 
+ * @Author: didan
+ * @Date: 2026-12-01 22:04:41
+ * @LastEditTime: 2026-12-02 18:05:16
+ * @LastEditors: didan
+ */
 "use client";
 
 import { Inter } from "next/font/google";
@@ -23,7 +30,9 @@ export default function AppShell({
   const navItems = [
     { name: "关于我", icon: "🏠", path: "/" },
     { name: "AI 实验室", icon: "💬", path: "/chat" },
+    { name: "代码 Agent", icon: "🤖", path: "/agent" },
     { name: "AI 绘画", icon: "🎨", path: "/image" },
+    { name: "更新公告", icon: "📢", path: "/changelog" },
   ];
 
   return (
@@ -56,9 +65,17 @@ export default function AppShell({
               {/* PC端 Logo 和 折叠按钮 */}
               <div className={`hidden md:flex p-4 border-b border-gray-200 dark:border-gray-800 items-center ${isSidebarCollapsed ? "justify-center" : "justify-between"}`}>
                 {!isSidebarCollapsed && (
-                  <h1 className="text-xl font-black tracking-tighter whitespace-nowrap text-gray-900 dark:text-white">
-                    Yiming<span className="text-blue-600">.C</span>
-                  </h1>
+                  <div className="flex items-center gap-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/logo.png" alt="logo" className="h-8 w-8 rounded-lg object-cover" />
+                    <h1 className="text-xl font-black tracking-tighter whitespace-nowrap text-gray-900 dark:text-white">
+                      Yiming<span className="text-blue-600">.C</span>
+                    </h1>
+                  </div>
+                )}
+                {isSidebarCollapsed && (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img src="/logo.png" alt="logo" className="h-8 w-8 rounded-lg object-cover" />
                 )}
                 <button onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)} className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-800 transition-colors">
                   {isSidebarCollapsed ? (
