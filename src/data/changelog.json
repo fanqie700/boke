@@ -1,13 +1,19 @@
 {
-  "generatedAt": "2026-12-02T14:17:33.899Z",
+  "generatedAt": "2026-12-02T14:50:57.457Z",
   "generatedAtLabel": "2026 年 12 月 2 日",
-  "count": 27,
+  "count": 28,
   "releases": [
     {
       "date": "2026-12-02",
       "dateLabel": "2026 年 12 月 2 日",
       "rel": "今天",
       "items": [
+        {
+          "hash": "5d07af0",
+          "type": "chore",
+          "label": "构建维护",
+          "text": "[changelog] 同步工作流编排更新记录"
+        },
         {
           "hash": "a1cdbe0",
           "type": "feature",
@@ -94,9 +100,9 @@
         }
       ],
       "counts": {
+        "chore": 3,
         "feature": 8,
-        "fix": 4,
-        "chore": 2
+        "fix": 4
       }
     },
     {

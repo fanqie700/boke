@@ -1,7 +1,16 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import {
+    SandpackProvider,
+    SandpackLayout,
+    SandpackFileExplorer,
+    SandpackCodeEditor,
+    SandpackPreview,
+} from "@codesandbox/sandpack-react";
 import { STEPS, type StepKey } from "@/lib/workflow";
+import { buildSandpackFiles, getEntryFile, isAppEntry, parseGeneratedFiles } from "@/lib/sandpack";
+import type { Framework } from "@/types/agent";
 
 interface StepRow {
     id: string;
@@ -61,6 +70,8 @@ export default function WorkflowPage() {
     const [editing, setEditing] = useState<string | null>(null);
     const [editText, setEditText] = useState("");
     const [message, setMessage] = useState<{ type: "error" | "info"; text: string } | null>(null);
+    const [mounted] = useState(() => typeof window !== "undefined");
+    const [pane, setPane] = useState<"preview" | "code">("preview");
     const abortRef = useRef(false);
 
     const loadRuns = useCallback(async () => {
@@ -228,6 +239,15 @@ export default function WorkflowPage() {
     const allFinished =
         activeRun &&
         activeRun.steps.every((s) => s.status === "done" || s.status === "edited");
+
+    const codeOutput = stepOf("code")?.output || "";
+    const generatedFiles = codeOutput.includes("<file") ? parseGeneratedFiles(codeOutput) : [];
+    const fw = (activeRun?.framework || "react-vite") as Framework;
+    const sandpackFiles = generatedFiles.length > 0 ? buildSandpackFiles(fw, generatedFiles) : null;
+    const entryFile = generatedFiles.length > 0 ? getEntryFile(fw, generatedFiles) : undefined;
+    const activeFile =
+        generatedFiles.find((f) => isAppEntry(f.path))?.path.replace(/^\.\//, "") ||
+        Object.keys(sandpackFiles || {})[0];
 
     return (
         <div className="h-full w-full min-h-0 overflow-y-auto overscroll-contain bg-white dark:bg-gray-950">
@@ -435,9 +455,86 @@ export default function WorkflowPage() {
                     </div>
                 )}
 
-                {allFinished && (
+                {sandpackFiles && (
+                    <section className="mt-5">
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                            <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
+                                产物预览
+                                <span className="ml-2 text-xs font-normal text-gray-500 dark:text-gray-400">
+                                    {generatedFiles.length} 个文件
+                                </span>
+                            </h2>
+                            <div className="flex rounded-lg border border-gray-300 p-0.5 dark:border-gray-700">
+                                <button
+                                    onClick={() => setPane("preview")}
+                                    className={`rounded-md px-3 py-1 text-xs font-medium ${
+                                        pane === "preview"
+                                            ? "bg-blue-600 text-white"
+                                            : "text-gray-600 dark:text-gray-300"
+                                    }`}
+                                >
+                                    预览
+                                </button>
+                                <button
+                                    onClick={() => setPane("code")}
+                                    className={`rounded-md px-3 py-1 text-xs font-medium ${
+                                        pane === "code"
+                                            ? "bg-blue-600 text-white"
+                                            : "text-gray-600 dark:text-gray-300"
+                                    }`}
+                                >
+                                    源码
+                                </button>
+                            </div>
+                        </div>
+                        <div className="h-[520px] overflow-hidden rounded-xl border border-gray-200 dark:border-gray-800">
+                            {mounted ? (
+                                <SandpackProvider
+                                    template="react-ts"
+                                    files={sandpackFiles}
+                                    theme="dark"
+                                    style={{ height: "100%" }}
+                                    customSetup={{ entry: entryFile }}
+                                    options={{ activeFile }}
+                                >
+                                    <SandpackLayout style={{ height: "100%", borderRadius: 0, border: "none" }}>
+                                        {pane === "preview" ? (
+                                            <div className="h-full w-full" style={{ flex: 1 }}>
+                                                <SandpackPreview
+                                                    style={{ height: "100%", width: "100%" }}
+                                                    showRefreshButton
+                                                    showOpenInCodeSandbox={false}
+                                                />
+                                            </div>
+                                        ) : (
+                                            <>
+                                                <div className="hidden h-full md:block" style={{ flexShrink: 0 }}>
+                                                    <SandpackFileExplorer style={{ height: "100%", width: "170px" }} />
+                                                </div>
+                                                <div className="h-full" style={{ flex: 1 }}>
+                                                    <SandpackCodeEditor
+                                                        style={{ height: "100%", width: "100%" }}
+                                                        showTabs
+                                                        showLineNumbers
+                                                        wrapContent
+                                                    />
+                                                </div>
+                                            </>
+                                        )}
+                                    </SandpackLayout>
+                                </SandpackProvider>
+                            ) : (
+                                <div className="flex h-full items-center justify-center text-sm text-gray-400">
+                                    正在准备预览环境…
+                                </div>
+                            )}
+                        </div>
+                    </section>
+                )}
+
+                {allFinished && !sandpackFiles && (
                     <div className="mt-4 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800 dark:border-green-800 dark:bg-green-950 dark:text-green-300">
-                        全部步骤已完成。可前往「代码生成 Agent」把源码应用到预览。
+                        全部步骤已完成，但未解析到代码文件，请检查「代码生成」步骤的输出格式。
                     </div>
                 )}
 
