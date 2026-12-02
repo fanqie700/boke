@@ -1,10 +1,40 @@
 {
-  "generatedAt": "2026-12-02T11:40:04.829Z",
-  "count": 15,
+  "generatedAt": "2026-12-02T11:52:17.926Z",
+  "count": 21,
   "releases": [
     {
       "date": "2026-12-02",
       "items": [
+        {
+          "hash": "51e7f3c",
+          "type": "feature",
+          "label": "新功能",
+          "text": "[changelog] 新增基于 git 提交自动生成的更新公告板"
+        },
+        {
+          "hash": "107a370",
+          "type": "feature",
+          "label": "新功能",
+          "text": "[agent] 新增代码生成 Agent 与实时预览、复制下载能力"
+        },
+        {
+          "hash": "f26bab8",
+          "type": "feature",
+          "label": "新功能",
+          "text": "[image] 图片历史支持游标分页与批量删除"
+        },
+        {
+          "hash": "314bda9",
+          "type": "feature",
+          "label": "新功能",
+          "text": "[providers] 接入多供应商模型体系并新增模型健康熔断"
+        },
+        {
+          "hash": "46c9f28",
+          "type": "feature",
+          "label": "新功能",
+          "text": "[brand] 新增站点 logo、浏览器图标与导航入口"
+        },
         {
           "hash": "6b3de02",
           "type": "feature",
@@ -16,10 +46,17 @@
           "type": "feature",
           "label": "新功能",
           "text": "图片模型"
+        },
+        {
+          "hash": "3d730a8",
+          "type": "fix",
+          "label": "问题修复",
+          "text": "[ui] 修复首页技能标签在窄屏下的溢出问题"
         }
       ],
       "counts": {
-        "feature": 2
+        "feature": 7,
+        "fix": 1
       }
     },
     {
