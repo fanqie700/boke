@@ -146,3 +146,17 @@ export function filesToContext(files: GeneratedFile[], maxChars = 12000): string
 export function isAppEntry(path: string): boolean {
   return isAppFile(path);
 }
+export function parseGeneratedFiles(text: string): GeneratedFile[] {
+  const out: GeneratedFile[] = [];
+  const fileRegex = /<file\s+path=["']([^"']+)["']>([\s\S]*?)(?:<\/file>|(?=<file\s+path=|$))/g;
+  let match;
+  while ((match = fileRegex.exec(text)) !== null) {
+    let content = match[2].trim();
+    if (content.endsWith("</file>")) {
+      content = content.slice(0, -7).trim();
+    }
+    if (!content) continue;
+    out.push({ path: match[1].trim(), content });
+  }
+  return out;
+}

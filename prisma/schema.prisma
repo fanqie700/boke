@@ -58,6 +58,7 @@ model User {
   chatSessions  ChatSession[] // 用户的聊天记录
   imageRecords  ImageRecord[] // 用户的绘图记录
   createdAt     DateTime      @default(now())
+  workflowRuns  WorkflowRun[]
 }
 
 model ImageRecord {
@@ -73,6 +74,48 @@ model ImageRecord {
   createdAt DateTime @default(now())
 
   @@index([userId, createdAt])
+}
+
+model WorkflowRun {
+  id        String   @id @default(cuid())
+  title     String   @default("未命名工作流")
+  prompt    String
+  framework String   @default("react-vite")
+  model     String
+
+  clientId  String?
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  status    String   @default("running")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  steps     WorkflowStep[]
+
+  @@index([userId, createdAt])
+  @@index([clientId, createdAt])
+}
+
+model WorkflowStep {
+  id         String      @id @default(cuid())
+  runId      String
+  run        WorkflowRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  key        String
+  order      Int
+  title      String
+  status     String      @default("pending")
+  output     String      @default("")
+  error      String?
+  userEdited Boolean     @default(false)
+
+  startedAt  DateTime?
+  finishedAt DateTime?
+  createdAt  DateTime    @default(now())
+
+  @@unique([runId, key])
+  @@index([runId, order])
 }
 
 model Account {

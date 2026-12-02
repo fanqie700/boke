@@ -31,6 +31,7 @@ export default function AppShell({
     { name: "关于我", icon: "🏠", path: "/" },
     { name: "AI 实验室", icon: "💬", path: "/chat" },
     { name: "代码 Agent", icon: "🤖", path: "/agent" },
+    { name: "工作流编排", icon: "⚙️", path: "/workflow" },
     { name: "AI 绘画", icon: "🎨", path: "/image" },
     { name: "更新公告", icon: "📢", path: "/changelog" },
   ];
