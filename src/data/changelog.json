@@ -1,13 +1,43 @@
 {
-  "generatedAt": "2026-12-02T12:16:21.108Z",
+  "generatedAt": "2026-12-02T12:40:35.961Z",
   "generatedAtLabel": "2026 年 12 月 2 日",
-  "count": 23,
+  "count": 25,
   "releases": [
     {
       "date": "2026-12-02",
       "dateLabel": "2026 年 12 月 2 日",
       "rel": "今天",
       "items": [
+        {
+          "hash": "e24826c",
+          "type": "fix",
+          "label": "问题修复",
+          "text": "[ui] 修复公告页无法滚动与代码生成页移动端布局挤压"
+        },
+        {
+          "hash": "407de2f",
+          "type": "chore",
+          "label": "构建维护",
+          "text": "[changelog] 同步更新记录并支持跳过同步提交 [skip changelog]"
+        },
+        {
+          "hash": "6934ed4",
+          "type": "fix",
+          "label": "问题修复",
+          "text": "[changelog] 相对时间改为构建期预计算，修复静态预渲染失败"
+        },
+        {
+          "hash": "9ade52a",
+          "type": "chore",
+          "label": "构建维护",
+          "text": "[changelog] 同步最新版本更新记录"
+        },
+        {
+          "hash": "3d730a8",
+          "type": "fix",
+          "label": "问题修复",
+          "text": "[ui] 修复首页技能标签在窄屏下的溢出问题"
+        },
         {
           "hash": "51e7f3c",
           "type": "feature",
@@ -49,30 +79,12 @@
           "type": "feature",
           "label": "新功能",
           "text": "图片模型"
-        },
-        {
-          "hash": "6934ed4",
-          "type": "fix",
-          "label": "问题修复",
-          "text": "[changelog] 相对时间改为构建期预计算，修复静态预渲染失败"
-        },
-        {
-          "hash": "3d730a8",
-          "type": "fix",
-          "label": "问题修复",
-          "text": "[ui] 修复首页技能标签在窄屏下的溢出问题"
-        },
-        {
-          "hash": "9ade52a",
-          "type": "chore",
-          "label": "构建维护",
-          "text": "[changelog] 同步最新版本更新记录"
         }
       ],
       "counts": {
-        "feature": 7,
-        "fix": 2,
-        "chore": 1
+        "fix": 3,
+        "chore": 2,
+        "feature": 7
       }
     },
     {
@@ -105,18 +117,6 @@
           "text": "redis add"
         },
         {
-          "hash": "8fb9731",
-          "type": "feature",
-          "label": "新功能",
-          "text": "配置supabase"
-        },
-        {
-          "hash": "a30ebed",
-          "type": "feature",
-          "label": "新功能",
-          "text": "打磨细节"
-        },
-        {
           "hash": "8da9df7",
           "type": "fix",
           "label": "问题修复",
@@ -139,6 +139,18 @@
           "type": "chore",
           "label": "构建维护",
           "text": "update build script"
+        },
+        {
+          "hash": "8fb9731",
+          "type": "feature",
+          "label": "新功能",
+          "text": "配置supabase"
+        },
+        {
+          "hash": "a30ebed",
+          "type": "feature",
+          "label": "新功能",
+          "text": "打磨细节"
         }
       ],
       "counts": {

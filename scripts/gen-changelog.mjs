@@ -16,7 +16,7 @@ const SEP = "@@@FIELD@@@";
 const REC = "@@@RECORD@@@";
 
 const raw = git(
-  `git log -n 80 --date=short --pretty=format:"%H${SEP}%ad${SEP}%s${SEP}%an${REC}"`
+  `git log -n 100 --date=short --pretty=format:"%H${SEP}%ad${SEP}%ct${SEP}%s${SEP}%an${REC}"`
 );
 
 let entries = [];
@@ -27,20 +27,16 @@ if (raw) {
     .map((s) => s.trim())
     .filter(Boolean)
     .map((line) => {
-      const [hash, date, subject, author] = line.split(SEP);
+      const [hash, date, ts, subject, author] = line.split(SEP);
       return {
         hash: (hash || "").slice(0, 7),
-        date: date || "",
+        date: (date || "").split(" ")[0],
+        ts: Number(ts) || 0,
         subject: subject || "",
         author: author || "",
       };
     })
-    .filter(
-      (e) =>
-        e.subject &&
-        !e.subject.startsWith("Merge") &&
-        !e.subject.includes("[skip changelog]")
-    );
+    .filter((e) => e.subject && !e.subject.startsWith("Merge"));
 }
 
 const TYPE_MAP = {
@@ -82,7 +78,7 @@ const groups = new Map();
 for (const e of entries) {
   if (!groups.has(e.date)) groups.set(e.date, []);
   const p = parseSubject(e.subject);
-  groups.get(e.date).push({ hash: e.hash, ...p });
+  groups.get(e.date).push({ hash: e.hash, ts: e.ts, ...p });
 }
 
 const buildDate = new Date();
@@ -105,12 +101,15 @@ function fmtDate(dateStr) {
 
 const releases = Array.from(groups.entries())
   .map(([date, items]) => {
-    items.sort((a, b) => typeOrder(a.type) - typeOrder(b.type));
+    items.sort((a, b) => {
+      if (a.ts !== b.ts) return b.ts - a.ts;
+      return typeOrder(a.type) - typeOrder(b.type);
+    });
     return {
       date,
       dateLabel: fmtDate(date),
       rel: relDate(date),
-      items,
+      items: items.map(({ ts, ...rest }) => rest),
       counts: items.reduce((acc, i) => {
         acc[i.type] = (acc[i.type] || 0) + 1;
         return acc;
