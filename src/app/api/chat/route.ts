@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
+import { buildChatPrompt } from "@/lib/prompts";
+import { MODELS } from "@/lib/providers/registry";
+import { resolveChat, ModelError } from "@/lib/providers/client";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
@@ -28,7 +31,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { messages, sessionId, imageDataUrl, model: reqModel, systemPrompt } = await req.json();
+    const { messages, sessionId, imageDataUrl, model: reqModel, systemPrompt, role } = await req.json();
     
     // 🔥 2. 防 Payload 攻击：限制图片 Base64 的大小 (约 7MB 的 Base64 = 5MB 原图)
     if (imageDataUrl && imageDataUrl.length > 7 * 1024 * 1024) {
@@ -55,6 +58,10 @@ export async function POST(req: Request) {
     const searchModels = ["search-std", "search-pro", "search-pro-quark", "search-pro-sogou"];
     const premiumModels = ["glm-5.3-flashx", "glm-5.3-flash", "search-std", "search-pro", "search-pro-quark", "search-pro-sogou"];
 
+    let proxyUrl: string | null = null;
+    let proxyKey: string | null = null;
+    let proxyBody: Record<string, unknown> | null = null;
+
     let model = reqModel || "glm-4-flash";
     if (imageDataUrl && modelVisionMap[model]) {
       model = modelVisionMap[model];
@@ -72,8 +79,41 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "该模型需要登录后使用" }, { status: 403 });
     }
 
+    // 🔥 跨供应商路由：注册表里的非智谱模型走统一客户端
+    const multiProvider = reqModel && MODELS.some((m) => m.id === reqModel && m.provider !== "zhipu");
+    if (multiProvider) {
+      if (!userId) {
+        return NextResponse.json({ error: "该模型需要登录后使用" }, { status: 403 });
+      }
+      const meta = MODELS.find((m) => m.id === reqModel)!;
+      if (meta.capability === "image") {
+        return NextResponse.json({ error: "图像模型不能用于对话" }, { status: 400 });
+      }
+      let resolved;
+      try {
+        resolved = resolveChat(reqModel);
+      } catch (e) {
+        const err = e as ModelError;
+        return NextResponse.json({ error: err.message, details: err.details }, { status: err.status || 400 });
+      }
+      if (imageDataUrl && meta.provider !== "zhipu") {
+        return NextResponse.json({ error: "该模型暂不支持图片输入，请切换到 GLM 视觉模型" }, { status: 400 });
+      }
+      proxyBody = {
+        model: resolved.modelId,
+        temperature: resolved.temperature,
+        max_tokens: resolved.maxTokens,
+        stream: true,
+        ...(resolved.reasoningEffort ? { reasoning_effort: resolved.reasoningEffort } : {}),
+      };
+      proxyUrl = `${resolved.baseUrl}/chat/completions`;
+      proxyKey = resolved.apiKey;
+    }
+
     if (!apiKey || !baseURL || !sessionId) {
-      return NextResponse.json({ error: "缺少配置或 sessionId" }, { status: 400 });
+      if (!multiProvider) {
+        return NextResponse.json({ error: "缺少配置或 sessionId" }, { status: 400 });
+      }
     }
 
     const chatSession = await prisma.chatSession.findUnique({ where: { id: sessionId } });
@@ -97,9 +137,11 @@ export async function POST(req: Request) {
     }
 
     const apiMessages: any[] = [];
-    if (systemPrompt) {
-      apiMessages.push({ role: "system", content: systemPrompt });
-    }
+    const finalSystemPrompt =
+      typeof systemPrompt === "string" && systemPrompt.trim()
+        ? systemPrompt.trim()
+        : buildChatPrompt(role);
+    apiMessages.push({ role: "system", content: finalSystemPrompt });
 
     messages.forEach((msg: any, index: number) => {
       if (index === messages.length - 1 && msg.role === "user" && imageDataUrl) {
@@ -115,21 +157,39 @@ export async function POST(req: Request) {
       }
     });
 
-    const response = await fetch(`${baseURL}/chat/completions`, {
+    if (proxyBody && !Array.isArray(proxyBody.messages)) {
+      proxyBody.messages = apiMessages;
+    }
+
+    const targetUrl = proxyUrl || `${baseURL}/chat/completions`;
+    const targetKey = proxyKey || apiKey;
+    const targetBody = proxyBody || {
+      model: model,
+      messages: apiMessages,
+      temperature: 0.7,
+      stream: true,
+    };
+
+    const response = await fetch(targetUrl, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
+        Authorization: `Bearer ${targetKey}`,
       },
-      body: JSON.stringify({
-        model: model,
-        messages: apiMessages,
-        temperature: 0.7,
-        stream: true,
-      }),
+      body: JSON.stringify(targetBody),
     });
 
-    if (!response.ok) throw new Error("模型调用失败");
+    if (!response.ok) {
+      const errText = await response.text().catch(() => "");
+      let detail = errText;
+      try {
+        const obj = JSON.parse(errText);
+        detail = obj.error?.message || obj.message || errText;
+      } catch {
+        // 保留原文
+      }
+      throw new Error(`模型调用失败（${response.status}）：${String(detail).slice(0, 160)}`);
+    }
 
     const stream = new ReadableStream({
       async start(controller) {

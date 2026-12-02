@@ -8,15 +8,16 @@ import rehypeHighlight from "rehype-highlight";
 import "highlight.js/styles/github-dark.css";
 import { toast } from "sonner";
 import React, { memo, useCallback } from "react";
+import { buildChatPrompt, type ChatRole } from "@/lib/prompts";
 
 type Message = { role: "user" | "assistant"; content: string };
 type Session = { id: string; title: string };
 type UploadedFile = { name: string; size: number; content: string };
 
-const roles = [
-  { id: "default", name: "默认助手", prompt: "你是一个乐于助人的 AI 助手。" },
-  { id: "resume", name: "简历专家", prompt: "你是一个拥有 10 年经验的资深 HR 和技术面试官。请帮我用 STAR 法则和专业术语，深度优化用户的简历内容，使其更具竞争力。" },
-  { id: "coder", name: "代码审查", prompt: "你是一个极其严苛的资深前端架构师。请帮我审查我提供的代码，指出性能瓶颈、潜在的 Bug、以及不符合最佳实践的写法，并给出重构后的代码。" },
+const roles: { id: ChatRole; name: string }[] = [
+  { id: "default", name: "默认助手" },
+  { id: "resume", name: "简历专家" },
+  { id: "coder", name: "代码审查" },
 ];
 
 const welcomePrompts = [
@@ -25,7 +26,16 @@ const welcomePrompts = [
   { title: "🤖 解释复杂概念", desc: "用通俗易懂的话解释技术", text: "请用通俗易懂、生动形象的语言，向一个刚入行的前端新手解释什么是「防抖」和「节流」，并给出代码示例。" },
 ];
 
-const modelOptions = [
+type PublicModel = {
+  id: string;
+  label: string;
+  provider: string;
+  providerName: string;
+  capability: string;
+  paid?: boolean;
+};
+
+const baseModelOptions = [
   { id: "glm-4-flash", name: "GLM-4 Flash", premium: false },
   { id: "glm-4-air", name: "GLM-4 Air", premium: false },
   { id: "glm-4-plus", name: "GLM-4 Plus (旗舰)", premium: false },
@@ -80,13 +90,34 @@ export default function ChatPage() {
   const [isChatListOpen, setIsChatListOpen] = useState(false);
   const [isChatListCollapsed, setIsChatListCollapsed] = useState(false);
   const [selectedModel, setSelectedModel] = useState("glm-4-flash");
+  const [extraModels, setExtraModels] = useState<{ id: string; name: string; premium: boolean }[]>([]);
+
+  const allModels = [...baseModelOptions, ...extraModels];
+
+  useEffect(() => {
+    fetch("/api/models")
+      .then((r) => r.json())
+      .then((data) => {
+        const chat = (data.models || []).filter(
+          (m: PublicModel) => m.provider !== "zhipu" && m.capability === "chat"
+        );
+        setExtraModels(
+          chat.map((m: PublicModel) => ({
+            id: m.id,
+            name: `${m.label}（${m.providerName}${m.paid ? "·计费" : ""}）`,
+            premium: true,
+          }))
+        );
+      })
+      .catch(() => {});
+  }, []);
 
   // 未登录时若选中的是高级模型，自动退回基础模型（防止退出登录后残留）
   useEffect(() => {
-    if (!isAuthed && modelOptions.find((m) => m.id === selectedModel)?.premium) {
+    if (!isAuthed && allModels.find((m) => m.id === selectedModel)?.premium) {
       setSelectedModel("glm-4-flash");
     }
-  }, [isAuthed, selectedModel]);
+  }, [isAuthed, selectedModel, extraModels]);
   const [selectedRole, setSelectedRole] = useState("default");
 
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -309,7 +340,6 @@ export default function ChatPage() {
     setLoading(true);
     isSendingRef.current = true; // 🔥 锁定状态
     abortControllerRef.current = new AbortController();
-    const currentRole = roles.find(r => r.id === selectedRole);
 
     try {
       const res = await fetch("/api/chat", {
@@ -320,7 +350,8 @@ export default function ChatPage() {
           sessionId: activeId,
           imageDataUrl: img,
           model: selectedModel,
-          systemPrompt: currentRole?.prompt 
+          role: selectedRole,
+          systemPrompt: buildChatPrompt(selectedRole as ChatRole),
         }),
         signal: abortControllerRef.current.signal,
       });
@@ -499,7 +530,7 @@ export default function ChatPage() {
           <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>记录
         </button>
         <select value={selectedModel} onChange={(e) => setSelectedModel(e.target.value)} className="bg-transparent border-none text-sm font-medium text-gray-800 dark:text-gray-200 focus:outline-none">
-          {modelOptions.map((m) => (
+          {allModels.map((m) => (
             <option key={m.id} value={m.id} disabled={m.premium && !isAuthed}>{m.premium && !isAuthed ? "🔒 " : ""}{m.name}</option>
           ))}
         </select>
@@ -544,14 +575,14 @@ export default function ChatPage() {
               </button>
             )}
            </div>
-           <select value={selectedModel} onChange={(e) => setSelectedModel(e.target.value)} className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-1.5 text-sm font-medium focus:outline-none shadow-sm cursor-pointer">
+           <select value={selectedModel} onChange={(e) => setSelectedModel(e.target.value)} className="max-w-[220px] truncate bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-1.5 text-sm font-medium focus:outline-none shadow-sm cursor-pointer">
             <optgroup label="基础模型（无需登录）">
-              {modelOptions.filter(m => !m.premium).map((m) => (
+              {allModels.filter(m => !m.premium).map((m) => (
                 <option key={m.id} value={m.id}>{m.name}</option>
               ))}
             </optgroup>
             <optgroup label={isAuthed ? "高级模型（已解锁）" : "高级模型（需登录）"}>
-              {modelOptions.filter(m => m.premium).map((m) => (
+              {allModels.filter(m => m.premium).map((m) => (
                 <option key={m.id} value={m.id} disabled={!isAuthed}>{isAuthed ? "" : "🔒 "}{m.name}</option>
               ))}
             </optgroup>
