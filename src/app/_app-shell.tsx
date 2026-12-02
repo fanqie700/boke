@@ -124,7 +124,7 @@ export default function AppShell({
             )}
 
             {/* 右侧主内容区 */}
-            <main className="flex-1 h-full overflow-hidden bg-white dark:bg-gray-950 relative transition-colors">
+            <main className="flex-1 min-h-0 overflow-hidden bg-white dark:bg-gray-950 relative transition-colors">
               {children}
             </main>
           </Providers>

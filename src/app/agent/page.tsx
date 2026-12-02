@@ -256,7 +256,7 @@ export default function AgentPage() {
   return (
     <div className="h-full w-full flex flex-col md:flex-row overflow-hidden bg-white dark:bg-gray-950">
       {/* 左侧：对话区 */}
-      <div className="w-full md:w-[380px] md:shrink-0 flex flex-col border-r border-gray-200 dark:border-gray-800 h-[60%] md:h-full min-h-0">
+      <div className="w-full md:w-[380px] md:shrink-0 flex flex-col border-r border-gray-200 dark:border-gray-800 flex-1 md:flex-none md:h-full min-h-0 overflow-hidden">
         <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex flex-col gap-2">
           <div className="min-w-0">
             <h1 className="text-base font-bold text-gray-900 dark:text-white whitespace-nowrap">🤖 代码生成 Agent</h1>
@@ -374,7 +374,7 @@ export default function AgentPage() {
       </div>
 
       {/* 右侧：Sandpack 实时预览 */}
-      <div className="flex-1 min-h-0 h-[40%] md:h-full flex flex-col overflow-hidden">
+      <div className="shrink-0 min-h-0 h-[38dvh] max-h-[420px] md:flex-1 md:h-full md:max-h-none flex flex-col overflow-hidden border-t md:border-t-0 border-gray-200 dark:border-gray-800">
         {hasGenerated && (
           <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 overflow-x-auto shrink-0">
             <div className="md:hidden flex shrink-0 rounded-lg border border-gray-300 dark:border-gray-700 p-0.5">

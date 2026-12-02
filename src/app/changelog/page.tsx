@@ -18,7 +18,7 @@ const releases = changelog.releases as Release[];
 
 export default function ChangelogPage() {
   return (
-    <div className="h-full w-full overflow-y-auto bg-white dark:bg-gray-950">
+    <div className="w-full h-full min-h-0 overflow-y-auto overscroll-contain bg-white dark:bg-gray-950 md:pb-0">
       <div className="mx-auto max-w-3xl px-4 py-8 md:py-12">
         <header className="mb-8">
           <div className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
