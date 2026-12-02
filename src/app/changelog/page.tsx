@@ -1,7 +1,7 @@
 import changelog from "@/data/changelog.json";
 
 type Item = { hash: string; type: string; label: string; text: string };
-type Release = { date: string; items: Item[]; counts: Record<string, number> };
+type Release = { date: string; dateLabel: string; rel: string; items: Item[]; counts: Record<string, number> };
 
 const STYLES: Record<string, { dot: string; badge: string }> = {
   feature: { dot: "bg-blue-500", badge: "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300" },
@@ -13,23 +13,6 @@ const STYLES: Record<string, { dot: string; badge: string }> = {
   chore: { dot: "bg-gray-400", badge: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400" },
   test: { dot: "bg-teal-500", badge: "bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300" },
 };
-
-function fmtDate(d: string) {
-  const [y, m, day] = d.split("-");
-  return `${y} 年 ${Number(m)} 月 ${Number(day)} 日`;
-}
-
-function relDate(d: string) {
-  const now = new Date();
-  const target = new Date(`${d}T00:00:00`);
-  const diff = Math.floor((now.getTime() - target.getTime()) / 86400000);
-  if (diff <= 0) return "今天";
-  if (diff === 1) return "昨天";
-  if (diff < 7) return `${diff} 天前`;
-  if (diff < 30) return `${Math.floor(diff / 7)} 周前`;
-  if (diff < 365) return `${Math.floor(diff / 30)} 个月前`;
-  return `${Math.floor(diff / 365)} 年前`;
-}
 
 const releases = changelog.releases as Release[];
 
@@ -65,9 +48,9 @@ export default function ChangelogPage() {
                 <section key={r.date} className="relative pl-8 md:pl-10">
                   <div className={`absolute left-0 top-1.5 h-4 w-4 rounded-full border-2 border-white dark:border-gray-950 md:h-5 md:w-5 ${idx === 0 ? "bg-blue-500 ring-2 ring-blue-200 dark:ring-blue-900" : "bg-gray-300 dark:bg-gray-700"}`} />
                   <div className="mb-3 flex flex-wrap items-center gap-2">
-                    <time className="text-sm font-semibold text-gray-900 dark:text-white">{fmtDate(r.date)}</time>
+                    <time className="text-sm font-semibold text-gray-900 dark:text-white">{r.dateLabel}</time>
                     <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500 dark:bg-gray-800 dark:text-gray-400">
-                      {relDate(r.date)}
+                      {r.rel}
                     </span>
                     {idx === 0 && (
                       <span className="rounded-full bg-blue-600 px-2 py-0.5 text-[11px] font-semibold text-white">最新</span>
@@ -98,7 +81,7 @@ export default function ChangelogPage() {
         )}
 
         <footer className="mt-10 border-t border-gray-100 pt-6 text-center text-xs text-gray-400 dark:border-gray-800">
-          最后更新于 {new Date(changelog.generatedAt).toLocaleDateString("zh-CN")}
+          最后更新于 {changelog.generatedAtLabel}
         </footer>
       </div>
     </div>

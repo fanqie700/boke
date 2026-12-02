@@ -80,11 +80,31 @@ for (const e of entries) {
   groups.get(e.date).push({ hash: e.hash, ...p });
 }
 
+const buildDate = new Date();
+
+function relDate(dateStr) {
+  const target = new Date(`${dateStr}T00:00:00`);
+  const diff = Math.floor((buildDate.getTime() - target.getTime()) / 86400000);
+  if (diff <= 0) return "\u4eca\u5929";
+  if (diff === 1) return "\u6628\u5929";
+  if (diff < 7) return `${diff} \u5929\u524d`;
+  if (diff < 30) return `${Math.floor(diff / 7)} \u5468\u524d`;
+  if (diff < 365) return `${Math.floor(diff / 30)} \u4e2a\u6708\u524d`;
+  return `${Math.floor(diff / 365)} \u5e74\u524d`;
+}
+
+function fmtDate(dateStr) {
+  const [y, m, day] = dateStr.split("-");
+  return `${y} \u5e74 ${Number(m)} \u6708 ${Number(day)} \u65e5`;
+}
+
 const releases = Array.from(groups.entries())
   .map(([date, items]) => {
     items.sort((a, b) => typeOrder(a.type) - typeOrder(b.type));
     return {
       date,
+      dateLabel: fmtDate(date),
+      rel: relDate(date),
       items,
       counts: items.reduce((acc, i) => {
         acc[i.type] = (acc[i.type] || 0) + 1;
@@ -97,7 +117,16 @@ const releases = Array.from(groups.entries())
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(
   OUT,
-  JSON.stringify({ generatedAt: new Date().toISOString(), count: entries.length, releases }, null, 2),
+  JSON.stringify(
+    {
+      generatedAt: buildDate.toISOString(),
+      generatedAtLabel: fmtDate(buildDate.toISOString().slice(0, 10)),
+      count: entries.length,
+      releases,
+    },
+    null,
+    2
+  ),
   "utf8"
 );
 
