@@ -88,11 +88,11 @@ export default function Home() {
             <p className="text-gray-600 mb-4 text-sm leading-relaxed">
               基于 Next.js 15 (App Router) 与智谱 GLM 视觉模型构建。攻克了大模型流式输出（Stream）在浏览器端转发的截断乱码问题；通过 Prisma + SQLite 实现了多用户/访客级会话持久化隔离；结合 Auth.js 实现了基于 GitHub OAuth 的第三方登录；前端集成 Markdown 实时渲染与代码高亮，提供丝滑的打字机交互体验。
             </p>
-            <div className="flex gap-2 text-xs text-gray-500 font-medium">
-              <span className="px-2 py-1 bg-white border rounded shadow-sm">Next.js 15</span>
-              <span className="px-2 py-1 bg-white border rounded shadow-sm">ReadableStream</span>
-              <span className="px-2 py-1 bg-white border rounded shadow-sm">Prisma ORM</span>
-              <span className="px-2 py-1 bg-white border rounded shadow-sm">NextAuth</span>
+            <div className="flex flex-wrap gap-2 text-xs text-gray-500 font-medium">
+              <span className="px-2 py-1 bg-white border rounded shadow-sm whitespace-nowrap">Next.js 15</span>
+              <span className="px-2 py-1 bg-white border rounded shadow-sm whitespace-nowrap">ReadableStream</span>
+              <span className="px-2 py-1 bg-white border rounded shadow-sm whitespace-nowrap">Prisma ORM</span>
+              <span className="px-2 py-1 bg-white border rounded shadow-sm whitespace-nowrap">NextAuth</span>
             </div>
           </div>
 
