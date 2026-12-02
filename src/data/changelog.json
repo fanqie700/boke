@@ -1,0 +1,123 @@
+{
+  "generatedAt": "2026-12-02T11:40:04.829Z",
+  "count": 15,
+  "releases": [
+    {
+      "date": "2026-12-02",
+      "items": [
+        {
+          "hash": "6b3de02",
+          "type": "feature",
+          "label": "新功能",
+          "text": "删除图片"
+        },
+        {
+          "hash": "8d88a1c",
+          "type": "feature",
+          "label": "新功能",
+          "text": "图片模型"
+        }
+      ],
+      "counts": {
+        "feature": 2
+      }
+    },
+    {
+      "date": "2026-12-01",
+      "items": [
+        {
+          "hash": "b3b655c",
+          "type": "feature",
+          "label": "新功能",
+          "text": "添加邮箱登录及管理员"
+        },
+        {
+          "hash": "4e62458",
+          "type": "feature",
+          "label": "新功能",
+          "text": "优化第一次聊天获取缓存 h5放大缩小处理"
+        },
+        {
+          "hash": "e4fd454",
+          "type": "feature",
+          "label": "新功能",
+          "text": "性能优化"
+        },
+        {
+          "hash": "c81495c",
+          "type": "feature",
+          "label": "新功能",
+          "text": "redis add"
+        },
+        {
+          "hash": "8fb9731",
+          "type": "feature",
+          "label": "新功能",
+          "text": "配置supabase"
+        },
+        {
+          "hash": "a30ebed",
+          "type": "feature",
+          "label": "新功能",
+          "text": "打磨细节"
+        },
+        {
+          "hash": "8da9df7",
+          "type": "fix",
+          "label": "问题修复",
+          "text": "ts null type"
+        },
+        {
+          "hash": "001d9b0",
+          "type": "fix",
+          "label": "问题修复",
+          "text": "TS type error in Vercel build"
+        },
+        {
+          "hash": "70180c5",
+          "type": "fix",
+          "label": "问题修复",
+          "text": "update prisma client import path for vercel build"
+        },
+        {
+          "hash": "983747e",
+          "type": "chore",
+          "label": "构建维护",
+          "text": "update build script"
+        }
+      ],
+      "counts": {
+        "feature": 6,
+        "fix": 3,
+        "chore": 1
+      }
+    },
+    {
+      "date": "2026-11-30",
+      "items": [
+        {
+          "hash": "58a83d0",
+          "type": "feature",
+          "label": "新功能",
+          "text": "对话记忆"
+        },
+        {
+          "hash": "afaa509",
+          "type": "chore",
+          "label": "其他更新",
+          "text": "Initial commit: 项目初始化"
+        },
+        {
+          "hash": "601bae0",
+          "type": "chore",
+          "label": "其他更新",
+          "text": "Initial commit from Create Next App"
+        }
+      ],
+      "counts": {
+        "feature": 1,
+        "chore": 2
+      }
+    }
+  ]
+}

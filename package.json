@@ -3,10 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "prisma generate && next build",
+    "dev": "node scripts/gen-changelog.mjs && next dev",
+    "build": "node scripts/gen-changelog.mjs && prisma generate && next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "changelog": "node scripts/gen-changelog.mjs"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",
