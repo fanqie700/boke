@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { buildImagePrompt } from "@/lib/prompts";
+import { MODELS } from "@/lib/providers/registry";
+import { generateImage, ModelError } from "@/lib/providers/client";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
@@ -63,6 +66,32 @@ export async function POST(req: Request) {
     const allowedSizes = ["1024x1024", "768x1344", "864x1152", "1344x768", "1152x864", "1440x720", "720x1440"];
     const imageSize = allowedSizes.includes(size) ? size : "1024x1024";
 
+    const multiImage = MODELS.find((m) => m.id === model && m.capability === "image" && m.provider !== "zhipu");
+
+    if (multiImage) {
+      if (!authSession?.user?.id) {
+        return NextResponse.json({ error: "该模型需要登录后使用" }, { status: 403 });
+      }
+      let url: string;
+      try {
+        const r = await generateImage(multiImage.id, buildImagePrompt(prompt.trim(), imageSize).slice(0, 2000), imageSize);
+        url = r.url;
+      } catch (e) {
+        const err = e as ModelError;
+        return NextResponse.json({ error: err.message, details: err.details }, { status: err.status || 502 });
+      }
+      const record = await prisma.imageRecord.create({
+        data: {
+          prompt: prompt.trim(),
+          size: imageSize,
+          model: multiImage.id,
+          url,
+          userId: authSession.user.id,
+        },
+      });
+      return NextResponse.json({ id: record.id, url });
+    }
+
     const allowedModels = ["cogview-3-flash", "cogview-4-250304"];
     const imageModel = allowedModels.includes(model) ? model : "cogview-3-flash";
 
@@ -74,7 +103,7 @@ export async function POST(req: Request) {
       },
       body: JSON.stringify({
         model: imageModel,
-        prompt: prompt.trim(),
+        prompt: buildImagePrompt(prompt.trim(), imageSize).slice(0, 2000),
         size: imageSize,
       }),
     });
@@ -104,8 +133,19 @@ export async function POST(req: Request) {
       );
     }
 
-    return NextResponse.json({ url: image.url });
+    const record = await prisma.imageRecord.create({
+      data: {
+        prompt: prompt.trim(),
+        size: imageSize,
+        model: imageModel,
+        url: image.url,
+        userId: authSession.user.id,
+      },
+    });
+
+    return NextResponse.json({ id: record.id, url: image.url });
   } catch (err) {
+    console.error("[image-gen POST] 失败:", err);
     return NextResponse.json(
       { error: "图片生成时网络异常", details: String(err) },
       { status: 502 }
@@ -113,19 +153,31 @@ export async function POST(req: Request) {
   }
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   const authSession = await auth();
   if (!authSession?.user?.id) {
     return NextResponse.json({ error: "需要登录" }, { status: 403 });
   }
 
+  const { searchParams } = new URL(req.url);
+  const limit = Math.min(Math.max(parseInt(searchParams.get("limit") || "20", 10) || 20, 1), 60);
+  const cursor = searchParams.get("cursor");
+
+  const userId = authSession.user.id;
+
   const records = await prisma.imageRecord.findMany({
-    where: { userId: authSession.user.id },
-    orderBy: { createdAt: "desc" },
-    take: 100,
+    where: { userId },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: limit + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
   });
 
-  return NextResponse.json({ records });
+  const hasMore = records.length > limit;
+  const page = hasMore ? records.slice(0, limit) : records;
+  const nextCursor = hasMore ? page[page.length - 1].id : null;
+  const total = await prisma.imageRecord.count({ where: { userId } });
+
+  return NextResponse.json({ records: page, nextCursor, hasMore, total });
 }
 
 export async function DELETE(req: Request) {
@@ -135,16 +187,26 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "需要登录" }, { status: 403 });
     }
 
-    const { id } = await req.json();
-    if (!id || typeof id !== "string") {
+    const body = await req.json();
+    const ids: string[] = Array.isArray(body?.ids)
+      ? body.ids.filter((v: unknown): v is string => typeof v === "string" && v.length > 0)
+      : typeof body?.id === "string"
+        ? [body.id]
+        : [];
+
+    if (ids.length === 0) {
       return NextResponse.json({ error: "缺少记录 ID" }, { status: 400 });
     }
 
-    await prisma.imageRecord.deleteMany({
-      where: { id, userId: authSession.user.id },
+    if (ids.length > 200) {
+      return NextResponse.json({ error: "单次最多删除 200 张" }, { status: 400 });
+    }
+
+    const result = await prisma.imageRecord.deleteMany({
+      where: { id: { in: ids }, userId: authSession.user.id },
     });
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, deleted: result.count });
   } catch (err) {
     console.error("[image-gen DELETE] 失败:", err);
     return NextResponse.json(
