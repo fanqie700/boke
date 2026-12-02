@@ -1,13 +1,25 @@
 {
-  "generatedAt": "2026-12-02T12:40:35.961Z",
+  "generatedAt": "2026-12-02T14:17:33.899Z",
   "generatedAtLabel": "2026 年 12 月 2 日",
-  "count": 25,
+  "count": 27,
   "releases": [
     {
       "date": "2026-12-02",
       "dateLabel": "2026 年 12 月 2 日",
       "rel": "今天",
       "items": [
+        {
+          "hash": "a1cdbe0",
+          "type": "feature",
+          "label": "新功能",
+          "text": "[workflow] 新增三节点工作流编排，支持分步执行与中间结果编辑"
+        },
+        {
+          "hash": "33df5a8",
+          "type": "fix",
+          "label": "问题修复",
+          "text": "[changelog] 按提交时间倒序排列并回滚跳过标记"
+        },
         {
           "hash": "e24826c",
           "type": "fix",
@@ -82,9 +94,9 @@
         }
       ],
       "counts": {
-        "fix": 3,
-        "chore": 2,
-        "feature": 7
+        "feature": 8,
+        "fix": 4,
+        "chore": 2
       }
     },
     {
