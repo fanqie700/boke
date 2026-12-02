@@ -35,7 +35,12 @@ if (raw) {
         author: author || "",
       };
     })
-    .filter((e) => e.subject && !e.subject.startsWith("Merge"));
+    .filter(
+      (e) =>
+        e.subject &&
+        !e.subject.startsWith("Merge") &&
+        !e.subject.includes("[skip changelog]")
+    );
 }
 
 const TYPE_MAP = {

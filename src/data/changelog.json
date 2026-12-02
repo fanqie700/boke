@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-02T12:09:27.983Z",
+  "generatedAt": "2026-12-02T12:16:21.108Z",
   "generatedAtLabel": "2026 年 12 月 2 日",
-  "count": 22,
+  "count": 23,
   "releases": [
     {
       "date": "2026-12-02",
@@ -51,6 +51,12 @@
           "text": "图片模型"
         },
         {
+          "hash": "6934ed4",
+          "type": "fix",
+          "label": "问题修复",
+          "text": "[changelog] 相对时间改为构建期预计算，修复静态预渲染失败"
+        },
+        {
           "hash": "3d730a8",
           "type": "fix",
           "label": "问题修复",
@@ -65,7 +71,7 @@
       ],
       "counts": {
         "feature": 7,
-        "fix": 1,
+        "fix": 2,
         "chore": 1
       }
     },
