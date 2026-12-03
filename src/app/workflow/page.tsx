@@ -1,16 +1,21 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import {
-    SandpackProvider,
-    SandpackLayout,
-    SandpackFileExplorer,
-    SandpackCodeEditor,
-    SandpackPreview,
-} from "@codesandbox/sandpack-react";
+import { useCachedData } from "@/lib/use-cached-fetch";
 import { TEMPLATES, getTemplate, type WorkflowTemplate } from "@/lib/workflow";
 import { buildSandpackFiles, getEntryFile, isAppEntry, parseGeneratedFiles } from "@/lib/sandpack";
 import type { Framework } from "@/types/agent";
+import { Workflow, Eye } from "lucide-react";
+import dynamic from "next/dynamic";
+
+const SandpackViewer = dynamic(() => import("@/components/SandpackViewer"), {
+    ssr: false,
+    loading: () => (
+        <div className="flex h-full items-center justify-center text-sm text-ink-subtle">
+            正在准备预览环境…
+        </div>
+    ),
+});
 
 interface StepRow {
     id: string;
@@ -36,7 +41,7 @@ interface RunRow {
 }
 
 const STATUS_STYLE: Record<string, string> = {
-    pending: "bg-gray-400",
+    pending: "bg-line",
     running: "bg-blue-500 animate-pulse",
     done: "bg-green-500",
     edited: "bg-amber-500",
@@ -90,25 +95,18 @@ export default function WorkflowPage() {
         }
     }, []);
 
+    const clientIdForHistory = typeof window !== "undefined" ? getClientId() : null;
+    const historyUrl = clientIdForHistory
+        ? `/api/workflow?clientId=${clientIdForHistory}`
+        : "/api/workflow";
+    const { data: historyData } = useCachedData<{ runs: WorkflowRun[] }>(
+        clientIdForHistory ? `workflow:${clientIdForHistory}` : null,
+        historyUrl
+    );
+
     useEffect(() => {
-        let cancelled = false;
-        const load = async () => {
-            const clientId = getClientId();
-            const url = clientId ? `/api/workflow?clientId=${clientId}` : "/api/workflow";
-            try {
-                const res = await fetch(url);
-                if (!res.ok || cancelled) return;
-                const data = await res.json();
-                if (!cancelled) setRuns(data.runs || []);
-            } catch {
-                // 忽略列表加载失败
-            }
-        };
-        load();
-        return () => {
-            cancelled = true;
-        };
-    }, []);
+        if (historyData?.runs) setRuns(historyData.runs);
+    }, [historyData]);
 
     const startWorkflow = async () => {
         const p = prompt.trim();
@@ -263,13 +261,15 @@ export default function WorkflowPage() {
         Object.keys(sandpackFiles || {})[0];
 
     return (
-        <div className="h-full w-full min-h-0 overflow-y-auto overscroll-contain bg-white dark:bg-gray-950">
+        <div className="h-full w-full min-h-0 overflow-y-auto overscroll-contain">
             <div className="mx-auto max-w-4xl px-4 py-6 md:px-6 md:py-8">
-                <header className="mb-6">
-                    <h1 className="text-xl font-bold text-gray-900 dark:text-white whitespace-nowrap">
-                        ⚙️ 工作流编排
+                <header className="relative mb-6 animate-fade-up">
+                    <div className="page-aurora" />
+                    <h1 className="relative flex items-center gap-2 text-xl font-bold text-ink whitespace-nowrap">
+                        <Workflow className="h-5 w-5 text-brand" />
+                        工作流编排
                     </h1>
-                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                    <p className="relative mt-1 text-sm text-ink-muted">
                         分步生成：需求分析 → 技术方案 → 代码，每步结果可查看、可修改、可重跑
                     </p>
                 </header>
@@ -278,8 +278,8 @@ export default function WorkflowPage() {
                     <div
                         className={`mb-4 rounded-lg px-4 py-3 text-sm ${
                             message.type === "error"
-                                ? "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300"
-                                : "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
+                                ? "border border-red-500/25 bg-red-500/10 text-red-600 dark:text-red-300"
+                                : "border border-brand/25 bg-brand-soft text-brand-soft-text"
                         }`}
                     >
                         {message.text}
@@ -287,12 +287,12 @@ export default function WorkflowPage() {
                 )}
 
                 {!activeRun && (
-                    <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900 md:p-5">
+                    <div className="glow-card rounded-2xl border border-line bg-surface p-4 md:p-5">
                         <div className="mb-2 flex items-center justify-between">
-                            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                            <span className="text-sm font-medium text-ink-secondary">
                                 选择工作流
                             </span>
-                            <span className="text-xs text-gray-400 dark:text-gray-500">
+                            <span className="text-xs text-ink-subtle">
                                 {tpl.steps.length} 个步骤
                             </span>
                         </div>
@@ -306,10 +306,10 @@ export default function WorkflowPage() {
                                             setTemplateId(t.id);
                                             setMessage(null);
                                         }}
-                                        className={`rounded-lg border p-3 text-left transition ${
+                                        className={`rounded-xl border p-3 text-left transition-all ${
                                             on
-                                                ? "border-blue-500 bg-blue-50 dark:border-blue-500 dark:bg-blue-950"
-                                                : "border-gray-200 bg-white hover:border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-gray-600"
+                                                ? "border-brand/60 bg-brand-soft shadow-md shadow-brand/10"
+                                                : "border-line bg-surface hover:border-brand/40"
                                         }`}
                                     >
                                         <div className="flex items-center gap-2">
@@ -317,17 +317,17 @@ export default function WorkflowPage() {
                                             <span
                                                 className={`text-sm font-semibold ${
                                                     on
-                                                        ? "text-blue-700 dark:text-blue-300"
-                                                        : "text-gray-900 dark:text-white"
+                                                        ? "text-brand-soft-text"
+                                                        : "text-ink"
                                                 }`}
                                             >
                                                 {t.name}
                                             </span>
                                         </div>
-                                        <p className="mt-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+                                        <p className="mt-1 text-xs leading-relaxed text-ink-muted">
                                             {t.desc}
                                         </p>
-                                        <p className="mt-2 text-[11px] text-gray-400 dark:text-gray-500">
+                                        <p className="mt-2 text-[11px] text-ink-subtle">
                                             {t.steps.map((x) => x.title).join(" → ")}
                                         </p>
                                     </button>
@@ -335,7 +335,7 @@ export default function WorkflowPage() {
                             })}
                         </div>
 
-                        <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        <label className="mb-2 block text-sm font-medium text-ink-secondary">
                             {tpl.inputLabel}
                         </label>
                         <textarea
@@ -344,28 +344,28 @@ export default function WorkflowPage() {
                             placeholder={tpl.inputPlaceholder}
                             rows={5}
                             maxLength={20000}
-                            className="w-full resize-none rounded-lg border border-gray-300 bg-white px-3 py-2 font-mono text-sm text-gray-900 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                            className="w-full resize-none rounded-xl border border-line bg-surface px-3 py-2 font-mono text-sm text-ink outline-none transition-all focus:border-brand/60 focus:ring-2 focus:ring-brand/20 placeholder:text-ink-subtle"
                         />
                         <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             {tpl.supportsFramework ? (
                                 <select
                                     value={framework}
                                     onChange={(e) => setFramework(e.target.value)}
-                                    className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white sm:w-auto"
+                                    className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink sm:w-auto"
                                 >
                                     <option value="react-vite">React + Vite</option>
                                     <option value="nextjs">Next.js</option>
                                     <option value="vue-vite">Vue + Vite</option>
                                 </select>
                             ) : (
-                                <span className="text-xs text-gray-400 dark:text-gray-500">
+                                <span className="text-xs text-ink-subtle">
                                     该工作流不需要选择技术栈
                                 </span>
                             )}
                             <button
                                 onClick={startWorkflow}
                                 disabled={loading || !prompt.trim()}
-                                className="w-full rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300 dark:disabled:bg-gray-700 sm:w-auto"
+                                className="btn-shine w-full rounded-xl bg-brand px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-brand/25 transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:bg-surface-hover disabled:text-ink-subtle disabled:shadow-none sm:w-auto"
                             >
                                 {loading ? "启动中…" : "开始工作流"}
                             </button>
@@ -374,17 +374,17 @@ export default function WorkflowPage() {
                 )}
 
                 {activeRun && (
-                    <div className="mb-5 rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm dark:border-gray-800 dark:bg-gray-900">
+                    <div className="mb-5 rounded-xl border border-line bg-surface p-3 text-sm glow-card">
                         <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
-                                <p className="truncate font-medium text-gray-900 dark:text-white">{activeRun.title}</p>
-                                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                <p className="truncate font-medium text-ink">{activeRun.title}</p>
+                                <p className="mt-1 text-xs text-ink-muted">
                                     {activeRun.framework} · {activeRun.model}
                                 </p>
                             </div>
                             <button
                                 onClick={resetAll}
-                                className="shrink-0 rounded-lg border border-gray-300 px-3 py-1 text-xs text-gray-600 hover:bg-white dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                                className="shrink-0 rounded-lg border border-line bg-surface px-3 py-1 text-xs text-ink-secondary transition-colors hover:border-brand/40 hover:text-ink"
                             >
                                 新建
                             </button>
@@ -404,34 +404,34 @@ export default function WorkflowPage() {
                             return (
                                 <div
                                     key={def.key}
-                                    className={`rounded-xl border bg-white p-4 dark:bg-gray-900 md:p-5 ${
+                                    className={`rounded-xl border bg-surface p-4 md:p-5 transition-all ${
                                         status === "error"
-                                            ? "border-red-300 dark:border-red-800"
+                                            ? "border-red-500/40"
                                             : status === "running"
-                                              ? "border-blue-400 dark:border-blue-600"
-                                              : "border-gray-200 dark:border-gray-800"
+                                              ? "border-brand/60 shadow-lg shadow-brand/15"
+                                              : "border-line"
                                     }`}
                                 >
                                     <div className="flex items-start gap-3">
-                                        <div className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                                        <div className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-hover text-xs font-bold text-ink-secondary">
                                             {idx + 1}
                                         </div>
                                         <div className="min-w-0 flex-1">
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
+                                                <h3 className="text-sm font-semibold text-ink">
                                                     {def.title}
                                                 </h3>
-                                                <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                                                <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-muted px-2 py-0.5 text-[11px] font-medium text-ink-muted">
                                                     <span className={`h-1.5 w-1.5 rounded-full ${STATUS_STYLE[status]}`} />
                                                     {STATUS_TEXT[status]}
                                                 </span>
                                                 {row?.userEdited && (
-                                                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                                                    <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
                                                         已手动修改
                                                     </span>
                                                 )}
                                             </div>
-                                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{def.desc}</p>
+                                            <p className="mt-1 text-xs text-ink-muted">{def.desc}</p>
                                         </div>
                                         {row && status !== "pending" && !isEditing && (
                                             <button
@@ -439,7 +439,7 @@ export default function WorkflowPage() {
                                                     setEditing(def.key);
                                                     setEditText(row.output);
                                                 }}
-                                                className="shrink-0 rounded-lg border border-gray-300 px-2.5 py-1 text-xs text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                                                className="shrink-0 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs text-ink-secondary transition-colors hover:border-brand/40 hover:text-ink"
                                             >
                                                 编辑
                                             </button>
@@ -447,7 +447,7 @@ export default function WorkflowPage() {
                                     </div>
 
                                     {row?.error && (
-                                        <div className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950 dark:text-red-300">
+                                        <div className="mt-3 rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-300">
                                             {row.error}
                                         </div>
                                     )}
@@ -458,27 +458,27 @@ export default function WorkflowPage() {
                                                 value={editText}
                                                 onChange={(e) => setEditText(e.target.value)}
                                                 rows={10}
-                                                className="w-full resize-y rounded-lg border border-gray-300 bg-white p-3 font-mono text-xs leading-relaxed text-gray-900 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                                                className="w-full resize-y rounded-xl border border-line bg-surface p-3 font-mono text-xs leading-relaxed text-ink outline-none transition-all focus:border-brand/60 focus:ring-2 focus:ring-brand/20"
                                             />
                                             <div className="mt-2 flex gap-2">
                                                 <button
                                                     onClick={() => saveEdit(def.key)}
                                                     disabled={busy}
-                                                    className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:bg-gray-300 dark:disabled:bg-gray-700"
+                                                    className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white shadow-sm shadow-brand/20 hover:brightness-110 disabled:opacity-50"
                                                 >
                                                     {busy ? "保存中…" : "保存修改"}
                                                 </button>
                                                 <button
                                                     onClick={() => setEditing(null)}
-                                                    className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                                                    className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs text-ink-secondary transition-colors hover:text-ink"
                                                 >
                                                     取消
                                                 </button>
                                             </div>
                                         </div>
                                     ) : row?.output ? (
-                                        <div className="mt-3 max-h-64 overflow-y-auto rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
-                                            <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-gray-700 dark:text-gray-300">
+                                        <div className="mt-3 max-h-64 overflow-y-auto rounded-xl border border-line bg-surface-muted p-3">
+                                            <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-ink-secondary">
                                                 {row.output}
                                             </pre>
                                         </div>
@@ -490,7 +490,7 @@ export default function WorkflowPage() {
                                                 <button
                                                     onClick={() => runStep(def.key)}
                                                     disabled={!runnable || busy}
-                                                    className="rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300 dark:disabled:bg-gray-700"
+                                                    className="rounded-lg bg-brand px-4 py-1.5 text-xs font-semibold text-white shadow-sm shadow-brand/20 transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:bg-surface-hover disabled:text-ink-subtle disabled:shadow-none"
                                                 >
                                                     {busy
                                                         ? "执行中…"
@@ -503,13 +503,13 @@ export default function WorkflowPage() {
                                                 <button
                                                     onClick={() => runStep(def.key)}
                                                     disabled={busy}
-                                                    className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs text-gray-600 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                                                    className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs text-ink-secondary transition-colors hover:text-ink disabled:opacity-50"
                                                 >
                                                     重新执行
                                                 </button>
                                             )}
                                             {!runnable && status === "pending" && (
-                                                <span className="text-xs text-gray-400 dark:text-gray-500">
+                                                <span className="text-xs text-ink-subtle">
                                                     需先完成上一步
                                                 </span>
                                             )}
@@ -522,21 +522,23 @@ export default function WorkflowPage() {
                 )}
 
                 {sandpackFiles && (
-                    <section className="mt-5">
-                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                            <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
+                    <section className="relative mt-6 gradient-border glow-card rounded-2xl p-4 md:p-5">
+                        <span className="pointer-events-none absolute -inset-px rounded-2xl bg-gradient-to-br from-brand/10 via-transparent to-cyan-500/10 blur-sm" />
+                        <div className="relative mb-3 flex flex-wrap items-center justify-between gap-2">
+                            <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
+                                <Eye className="h-4 w-4 text-brand" />
                                 产物预览
-                                <span className="ml-2 text-xs font-normal text-gray-500 dark:text-gray-400">
+                                <span className="ml-2 text-xs font-normal text-ink-muted">
                                     {generatedFiles.length} 个文件
                                 </span>
                             </h2>
-                            <div className="flex rounded-lg border border-gray-300 p-0.5 dark:border-gray-700">
+                            <div className="flex rounded-lg border border-line bg-surface p-0.5">
                                 <button
                                     onClick={() => setPane("preview")}
                                     className={`rounded-md px-3 py-1 text-xs font-medium ${
                                         pane === "preview"
-                                            ? "bg-blue-600 text-white"
-                                            : "text-gray-600 dark:text-gray-300"
+                                            ? "bg-brand text-white shadow-sm shadow-brand/25"
+                                            : "text-ink-muted hover:text-ink"
                                     }`}
                                 >
                                     预览
@@ -545,52 +547,25 @@ export default function WorkflowPage() {
                                     onClick={() => setPane("code")}
                                     className={`rounded-md px-3 py-1 text-xs font-medium ${
                                         pane === "code"
-                                            ? "bg-blue-600 text-white"
-                                            : "text-gray-600 dark:text-gray-300"
+                                            ? "bg-brand text-white shadow-sm shadow-brand/25"
+                                            : "text-ink-muted hover:text-ink"
                                     }`}
                                 >
                                     源码
                                 </button>
                             </div>
                         </div>
-                        <div className="h-[520px] overflow-hidden rounded-xl border border-gray-200 dark:border-gray-800">
+                        <div className="relative h-[520px] overflow-hidden rounded-xl border border-line bg-surface shadow-inner">
                             {mounted ? (
-                                <SandpackProvider
-                                    template="react-ts"
+                                <SandpackViewer
+                                    framework="react-ts"
                                     files={sandpackFiles}
-                                    theme="dark"
-                                    style={{ height: "100%" }}
-                                    customSetup={{ entry: entryFile }}
-                                    options={{ activeFile }}
-                                >
-                                    <SandpackLayout style={{ height: "100%", borderRadius: 0, border: "none" }}>
-                                        {pane === "preview" ? (
-                                            <div className="h-full w-full" style={{ flex: 1 }}>
-                                                <SandpackPreview
-                                                    style={{ height: "100%", width: "100%" }}
-                                                    showRefreshButton
-                                                    showOpenInCodeSandbox={false}
-                                                />
-                                            </div>
-                                        ) : (
-                                            <>
-                                                <div className="hidden h-full md:block" style={{ flexShrink: 0 }}>
-                                                    <SandpackFileExplorer style={{ height: "100%", width: "170px" }} />
-                                                </div>
-                                                <div className="h-full" style={{ flex: 1 }}>
-                                                    <SandpackCodeEditor
-                                                        style={{ height: "100%", width: "100%" }}
-                                                        showTabs
-                                                        showLineNumbers
-                                                        wrapContent
-                                                    />
-                                                </div>
-                                            </>
-                                        )}
-                                    </SandpackLayout>
-                                </SandpackProvider>
+                                    entryFile={entryFile}
+                                    activeFile={activeFile}
+                                    pane={pane}
+                                />
                             ) : (
-                                <div className="flex h-full items-center justify-center text-sm text-gray-400">
+                                <div className="flex h-full items-center justify-center text-sm text-ink-subtle">
                                     正在准备预览环境…
                                 </div>
                             )}
@@ -599,26 +574,26 @@ export default function WorkflowPage() {
                 )}
 
                 {allFinished && !sandpackFiles && (
-                    <div className="mt-4 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800 dark:border-green-800 dark:bg-green-950 dark:text-green-300">
+                    <div className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4 text-sm text-emerald-700 dark:text-emerald-300">
                         全部步骤已完成，但未解析到代码文件，请检查「代码生成」步骤的输出格式。
                     </div>
                 )}
 
                 <section className="mt-8">
-                    <h2 className="mb-3 text-sm font-semibold text-gray-900 dark:text-white">历史工作流</h2>
+                    <h2 className="mb-3 text-sm font-semibold text-ink">历史工作流</h2>
                     {runs.length === 0 ? (
-                        <p className="text-xs text-gray-400 dark:text-gray-500">还没有历史记录</p>
+                        <p className="text-xs text-ink-subtle">还没有历史记录</p>
                     ) : (
                         <div className="space-y-2">
                             {runs.map((r) => (
                                 <button
                                     key={r.id}
                                     onClick={() => selectRun(r)}
-                                    className="flex w-full items-center gap-3 rounded-lg border border-gray-200 bg-white p-3 text-left hover:border-blue-300 dark:border-gray-800 dark:bg-gray-900 dark:hover:border-blue-700"
+                                    className="glow-card flex w-full items-center gap-3 rounded-xl border border-line bg-surface p-3 text-left"
                                 >
                                     <div className="min-w-0 flex-1">
-                                        <p className="truncate text-sm text-gray-900 dark:text-white">{r.title}</p>
-                                        <p className="mt-0.5 text-xs text-gray-400 dark:text-gray-500">
+                                        <p className="truncate text-sm text-ink">{r.title}</p>
+                                        <p className="mt-0.5 text-xs text-ink-subtle">
                                             {new Date(r.createdAt).toLocaleString("zh-CN", {
                                                 month: "2-digit",
                                                 day: "2-digit",
@@ -632,7 +607,7 @@ export default function WorkflowPage() {
                                             <span
                                                 key={s.key}
                                                 title={s.key}
-                                                className={`h-2 w-2 rounded-full ${STATUS_STYLE[s.status] || "bg-gray-300"}`}
+                                                className={`h-2 w-2 rounded-full ${STATUS_STYLE[s.status] || "bg-line"}`}
                                             />
                                         ))}
                                     </div>

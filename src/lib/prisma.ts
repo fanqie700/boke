@@ -1,13 +1,25 @@
-import { PrismaClient } from "@prisma/client"; // 👈 改为这个
-import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
 
-// 应用程序运行时，使用 DATABASE_URL（6543 端口，连接池）
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL })
+const adapter = new PrismaPg({
+  connectionString: process.env.DATABASE_URL,
+  max: 5,
+  idleTimeoutMillis: 60_000,
+  connectionTimeoutMillis: 10_000,
+});
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-export const prisma = globalForPrisma.prisma ?? new PrismaClient({ adapter })
+export const prisma = globalForPrisma.prisma ?? new PrismaClient({ adapter });
 
-if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
+if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+
+// 后台预热连接池：避免首个请求承担 TLS 握手与认证开销
+let warmed = false;
+export function warmUpPrisma() {
+  if (warmed) return;
+  warmed = true;
+  prisma.$queryRaw`SELECT 1`.catch(() => {});
+}

@@ -1,3 +1,10 @@
+/*
+ * @Description: 
+ * @Author: didan
+ * @Date: 2026-11-30 20:08:09
+ * @LastEditTime: 2026-12-03 19:52:45
+ * @LastEditors: didan
+ */
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
@@ -22,7 +29,11 @@ export async function GET(req: Request) {
     orderBy: { updatedAt: "desc" }, 
   });
   
-  return NextResponse.json(sessions);
+  return NextResponse.json(sessions, {
+    headers: {
+      "Cache-Control": "private, max-age=10, stale-while-revalidate=60",
+    },
+  });
 }
 
 export async function POST(req: Request) {

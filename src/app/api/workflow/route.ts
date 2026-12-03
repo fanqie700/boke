@@ -1,3 +1,10 @@
+/*
+ * @Description: 
+ * @Author: didan
+ * @Date: 2026-12-02 20:51:46
+ * @LastEditTime: 2026-12-03 19:52:31
+ * @LastEditors: didan
+ */
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
@@ -32,5 +39,12 @@ export async function GET(req: NextRequest) {
         prisma.workflowRun.count({ where }),
     ]);
 
-    return NextResponse.json({ runs, total });
+    return NextResponse.json(
+        { runs, total },
+        {
+            headers: {
+                "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
+            },
+        }
+    );
 }
