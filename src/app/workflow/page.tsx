@@ -99,7 +99,7 @@ export default function WorkflowPage() {
     const historyUrl = clientIdForHistory
         ? `/api/workflow?clientId=${clientIdForHistory}`
         : "/api/workflow";
-    const { data: historyData } = useCachedData<{ runs: WorkflowRun[] }>(
+    const { data: historyData } = useCachedData<{ runs: RunRow[] }>(
         clientIdForHistory ? `workflow:${clientIdForHistory}` : null,
         historyUrl
     );
