@@ -41,7 +41,7 @@ const aliyunChat = (
     id: string,
     label: string,
     description: string,
-    opts?: { capability?: "chat" | "code"; fast?: boolean; maxTokens?: number }
+    opts?: { capability?: "chat" | "code" | "vision"; fast?: boolean; maxTokens?: number }
 ): ModelMeta => ({
     id,
     label,
@@ -142,7 +142,7 @@ export const MODELS: ModelMeta[] = [
     aliyunChat("qwen3.7-max-preview", "Qwen3.7 Max Preview", "千问 3.7 旗舰预览版"),
     aliyunChat("qwen3.7-flash", "Qwen3.7 Flash", "千问 3.7 快速版", { fast: true, maxTokens: 4096 }),
     aliyunChat("qwen3.6-plus", "Qwen3.6 Plus", "千问 3.6 增强版"),
-    aliyunChat("qwen3-vl-plus", "Qwen3 VL Plus", "千问视觉理解增强版，可读图"),
+    aliyunChat("qwen3-vl-plus", "Qwen3 VL Plus", "千问视觉理解增强版，可读图", { capability: "vision" }),
     aliyunChat("qwen-max", "Qwen Max", "千问经典旗舰"),
     aliyunChat("qwen-plus", "Qwen Plus", "千问通用增强版"),
     aliyunChat("qwen-plus-latest", "Qwen Plus Latest", "千问通用增强版最新"),

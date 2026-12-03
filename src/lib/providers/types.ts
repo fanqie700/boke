@@ -8,7 +8,7 @@
 
 export type ProviderId = "zhipu" | "siliconflow" | "aliyun";
 
-export type ModelCapability = "chat" | "code" | "image";
+export type ModelCapability = "chat" | "code" | "image" | "vision";
 
 export interface ProviderMeta {
     id: ProviderId;
