@@ -1,23 +1,96 @@
 @import "tailwindcss";
 /* 👇 告诉 Tailwind v4，暗黑模式由 class 控制（而不是系统偏好） */
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* ============ 语义化设计令牌 ============ */
 :root {
   --background: #ffffff;
   --foreground: #171717;
+
+  /* 页面与卡片 */
+  --bg: linear-gradient(180deg,
+    #dbeafe 0%,
+    #eaf2fe 18%,
+    #f5f9ff 42%,
+    #fdfefe 68%,
+    #ffffff 100%);
+  --bg-solid: #ffffff;
+  --surface: #ffffff;
+  --surface-muted: #f9fafb;
+  --surface-hover: #f3f4f6;
+
+  /* 文本层级 */
+  --text: #111827;
+  --text-secondary: #4b5563;
+  --text-muted: #6b7280;
+  --text-subtle: #71767f;
+
+  /* 边框 */
+  --border: #e5e7eb;
+  --border-subtle: #f3f4f6;
+
+  /* 品牌色 */
+  --brand: #2563eb;
+  --brand-soft: #eff6ff;
+  --brand-soft-text: #1d4ed8;
+
+  /* 阴影 */
+  --shadow-color: 220 3% 60%;
 }
 
-@theme inline {
+.dark {
+  --background: #0a0a0b;
+  --foreground: #ededed;
+
+  --bg: linear-gradient(180deg,
+    #0d2036 0%,
+    #0b1726 20%,
+    #0a1018 48%,
+    #0a0a0f 78%,
+    #08080a 100%);
+  --bg-solid: #0a0a0b;
+  --surface: #151518;
+  --surface-muted: #1c1c21;
+  --surface-hover: #24242b;
+
+  --text: #f3f4f6;
+  --text-secondary: #d1d5db;
+  --text-muted: #a1a1aa;
+  --text-subtle: #8b8b94;
+
+  --border: #2a2a33;
+  --border-subtle: #1f1f27;
+
+  --brand: #3b82f6;
+  --brand-soft: #172554;
+  --brand-soft-text: #93c5fd;
+
+  --shadow-color: 0 0% 0%;
+}
+
+@theme {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-bg: var(--bg);
+  --color-bg-solid: var(--bg-solid);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-hover: var(--surface-hover);
+
+  --color-ink: var(--text);
+  --color-ink-secondary: var(--text-secondary);
+  --color-ink-muted: var(--text-muted);
+  --color-ink-subtle: var(--text-subtle);
+
+  --color-line: var(--border);
+  --color-line-subtle: var(--border-subtle);
+
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-soft-text: var(--brand-soft-text);
 }
 
 html {
@@ -26,12 +99,45 @@ html {
   text-size-adjust: 100%;
   touch-action: manipulation;
   overscroll-behavior: none;
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
+  background: var(--bg);
+  background-attachment: fixed;
+  background-size: cover;
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system,
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* 文字选中色 */
+::selection {
+  background: var(--brand);
+  color: #fff;
+}
+
+/* 细腻滚动条 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-subtle);
 }
 
 /* 适配 iPhone 底部安全区 */
@@ -43,7 +149,269 @@ body {
     padding-bottom: 1.5rem;
   }
 }
+
+/* ============ 动效 ============ */
 @keyframes loading {
   0% { width: 0%; }
   100% { width: 100%; }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes float-slow {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(0, -18px) scale(1.04); }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* 呼吸光晕：用于 Hero 背景 */
+.aurora {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.aurora::before,
+.aurora::after {
+  content: "";
+  position: absolute;
+  width: 380px;
+  height: 380px;
+  border-radius: 9999px;
+  filter: blur(40px);
+  opacity: 0.5;
+  animation: float-slow 12s ease-in-out infinite;
+  will-change: transform;
+  transform: translateZ(0);
+}
+.aurora::before {
+  background: radial-gradient(circle, #3b82f6 0%, transparent 70%);
+  top: -120px;
+  right: -60px;
+}
+.aurora::after {
+  background: radial-gradient(circle, #06b6d4 0%, transparent 70%);
+  bottom: -140px;
+  left: -80px;
+  animation-delay: -6s;
+}
+.dark .aurora::before,
+.dark .aurora::after {
+  opacity: 0.22;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora::before,
+  .aurora::after,
+  .animate-fade-up {
+    animation: none;
+  }
+}
+
+/* 页头柔光：极淡的口袋光，仅提升头部亮度，不与整体渐变冲突 */
+.page-aurora {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -48px;
+  height: 280px;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(75% 120% at 50% 0%,
+    color-mix(in srgb, var(--brand) 9%, transparent) 0%,
+    transparent 75%);
+}
+.dark .page-aurora {
+  background: radial-gradient(75% 120% at 50% 0%,
+    color-mix(in srgb, var(--brand) 13%, transparent) 0%,
+    transparent 78%);
+}
+
+/* ============ SaaS 风格组件层 ============ */
+
+/* 玻璃面板：半透明 + 模糊 + 细描边 */
+.glass {
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  backdrop-filter: blur(10px) saturate(120%);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+}
+
+/* 光晕卡片：hover 时弥散彩色光（阴影预置在伪元素，只动 opacity 避免重绘） */
+.glow-card {
+  position: relative;
+  isolation: isolate;
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.3s ease;
+  will-change: transform;
+}
+.glow-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 18%, transparent),
+    0 12px 40px -12px color-mix(in srgb, var(--brand) 38%, transparent);
+  transition: opacity 0.3s ease;
+}
+.glow-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--brand) 45%, var(--border));
+}
+.glow-card:hover::after {
+  opacity: 1;
+}
+
+/* 渐变描边：用 padding 技巧做 1px 彩色边框 */
+.gradient-border {
+  position: relative;
+  background: var(--surface);
+  border-radius: 16px;
+}
+.gradient-border::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--brand) 60%, transparent),
+    transparent 40%,
+    transparent 60%,
+    color-mix(in srgb, #06b6d4 50%, transparent));
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* 顶部细网格：SaaS 常见的背景纹理 */
+.grid-bg {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--border) 45%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--border) 45%, transparent) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 80% 50% at 50% 0%, #000 40%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 50% at 50% 0%, #000 40%, transparent 100%);
+}
+
+/* 品牌渐变文字 */
+.text-gradient {
+  background: linear-gradient(120deg, #2563eb 0%, #06b6d4 50%, #3b82f6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+@keyframes gradient-shift {
+  0% { background-position: 0% center; }
+  100% { background-position: 200% center; }
+}
+
+/* 按钮光扫效果 */
+.btn-shine {
+  position: relative;
+  overflow: hidden;
+}
+.btn-shine::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
+  transform: skewX(-20deg);
+  transition: left 0.6s ease;
+}
+.btn-shine:hover::after {
+  left: 140%;
+}
+
+/* 卡片入场错峰 */
+.stagger > * {
+  animation: fade-up 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.stagger > *:nth-child(1) { animation-delay: 0.04s; }
+.stagger > *:nth-child(2) { animation-delay: 0.10s; }
+.stagger > *:nth-child(3) { animation-delay: 0.16s; }
+.stagger > *:nth-child(4) { animation-delay: 0.22s; }
+.stagger > *:nth-child(5) { animation-delay: 0.28s; }
+.stagger > *:nth-child(6) { animation-delay: 0.34s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .glow-card:hover { transform: none; }
+  .text-gradient { animation: none; }
+  .btn-shine::after { display: none; }
+  .stagger > * { animation: none; }
+}
+
+/* 侧栏右缘悬浮光效：一条随高度渐隐的细光带 + 缓慢流动的柔光 */
+.sidebar-glow {
+  position: relative;
+}
+.sidebar-glow::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: -1px;
+  width: 1px;
+  height: 100%;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in srgb, var(--brand) 55%, transparent) 20%,
+    color-mix(in srgb, #06b6d4 45%, transparent) 50%,
+    color-mix(in srgb, var(--brand) 55%, transparent) 80%,
+    transparent 100%
+  );
+  opacity: 0.55;
+  pointer-events: none;
+}
+.sidebar-glow::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: -14px;
+  width: 28px;
+  height: 100%;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in srgb, var(--brand) 12%, transparent) 30%,
+    color-mix(in srgb, #06b6d4 10%, transparent) 60%,
+    transparent 100%
+  );
+  filter: blur(10px);
+  pointer-events: none;
+  z-index: -1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-glow::after,
+  .sidebar-glow::before {
+    animation: none;
+  }
 }

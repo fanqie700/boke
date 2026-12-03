@@ -7,9 +7,13 @@ export const metadata = {
   icons: {
     icon: [
       { url: "/logo.png", sizes: "512x512", type: "image/png" },
+      { url: "/icon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
     ],
     apple: { url: "/logo.png", sizes: "180x180", type: "image/png" },
+    shortcut: "/icon-32.png",
   },
+  manifest: "/site.webmanifest",
 };
 
 export const viewport = {
