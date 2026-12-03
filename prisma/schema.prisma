@@ -80,6 +80,7 @@ model WorkflowRun {
   id        String   @id @default(cuid())
   title     String   @default("未命名工作流")
   prompt    String
+  template  String   @default("code-gen")
   framework String   @default("react-vite")
   model     String
 
@@ -106,6 +107,7 @@ model WorkflowStep {
   order      Int
   title      String
   status     String      @default("pending")
+  input      String      @default("")
   output     String      @default("")
   error      String?
   userEdited Boolean     @default(false)

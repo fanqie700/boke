@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { chat, ModelError, defaultCodeModel } from "@/lib/providers/client";
-import { STEP_MAP, STEPS, isStepKey, type StepKey } from "@/lib/workflow";
+import { getTemplate, isTemplateId, findStep, prevSteps, stepIndexOf } from "@/lib/workflow";
 import type { Framework } from "@/types/agent";
 
 const VALID_FRAMEWORKS: Framework[] = ["react-vite", "nextjs", "vue-vite"];
@@ -17,6 +17,7 @@ export async function POST(req: NextRequest) {
         step?: string;
         clientId?: string;
         prompt?: string;
+        template?: string;
         framework?: string;
         model?: string;
         editedOutput?: string;
@@ -35,18 +36,12 @@ export async function POST(req: NextRequest) {
         return errorResponse("缺少身份标识，请刷新页面后重试");
     }
 
-    const rawStep = (body.step || "").trim();
-    const stepKey: StepKey = rawStep === "" ? "analyze" : (rawStep as StepKey);
-    if (!isStepKey(stepKey)) {
-        return errorResponse(`未知的步骤：${rawStep}`);
-    }
-
-    const def = STEP_MAP.get(stepKey)!;
+    const ownerFilter = userId ? { userId } : { clientId, userId: null };
 
     let run = body.runId
         ? await prisma.workflowRun.findFirst({
-              where: { id: body.runId, ...(userId ? { userId } : { clientId, userId: null }) },
-              include: { steps: true },
+              where: { id: body.runId, ...ownerFilter },
+              include: { steps: { orderBy: { order: "asc" } } },
           })
         : null;
 
@@ -54,13 +49,32 @@ export async function POST(req: NextRequest) {
         return errorResponse("工作流不存在或无权访问", 404);
     }
 
+    const templateId = run ? run.template : (body.template || "").trim();
+
+    if (!run && !templateId) {
+        return errorResponse("缺少工作流模板");
+    }
+    if (!run && !isTemplateId(templateId)) {
+        return errorResponse(`未知的工作流模板：${templateId}`);
+    }
+
+    const template = getTemplate(templateId);
+
+    const rawStep = (body.step || "").trim();
+    const stepKey = rawStep === "" ? template.steps[0].key : rawStep;
+
+    const def = findStep(template, stepKey);
+    if (!def) {
+        return errorResponse(`模板「${template.name}」中不存在步骤：${stepKey}`);
+    }
+
     if (!run) {
         const prompt = (body.prompt || "").trim();
-        if (!prompt) return errorResponse("需求描述不能为空");
-        if (prompt.length > 2000) return errorResponse("需求描述过长（上限 2000 字）");
+        if (!prompt) return errorResponse("输入内容不能为空");
+        if (prompt.length > 20000) return errorResponse("输入内容过长（上限 20000 字）");
 
         const framework = (body.framework || "react-vite") as Framework;
-        if (!VALID_FRAMEWORKS.includes(framework)) {
+        if (template.supportsFramework && !VALID_FRAMEWORKS.includes(framework)) {
             return errorResponse(`不支持的技术栈：${body.framework}`);
         }
 
@@ -69,14 +83,15 @@ export async function POST(req: NextRequest) {
         run = await prisma.workflowRun.create({
             data: {
                 prompt,
-                framework,
+                template: template.id,
+                framework: template.supportsFramework ? framework : "react-vite",
                 model,
                 title: prompt.slice(0, 24),
                 userId,
                 clientId: userId ? null : clientId,
                 status: "running",
                 steps: {
-                    create: STEPS.map((s, i) => ({
+                    create: template.steps.map((s, i) => ({
                         key: s.key,
                         order: i,
                         title: s.title,
@@ -84,27 +99,32 @@ export async function POST(req: NextRequest) {
                     })),
                 },
             },
-            include: { steps: true },
+            include: { steps: { orderBy: { order: "asc" } } },
         });
+    } else {
+        const expectedKeys = template.steps.map((s) => s.key);
+        const existingKeys = run.steps.map((s) => s.key);
+        const mismatch =
+            expectedKeys.length !== existingKeys.length ||
+            expectedKeys.some((k, i) => existingKeys[i] !== k);
+
+        if (mismatch) {
+            return errorResponse("工作流的步骤结构与模板不一致，请重新创建", 409);
+        }
     }
 
-    const stepRow = run.steps.find((s) => s.key === stepKey);
-    if (!stepRow) {
-        return errorResponse(`工作流中找不到步骤：${stepKey}`, 404);
-    }
+    const stepRow = run.steps.find((s) => s.key === stepKey)!;
 
     if (stepRow.status === "running") {
         return errorResponse("该步骤正在执行中，请勿重复触发", 409);
     }
 
-    const analyzeRow = run.steps.find((s) => s.key === "analyze");
-    const designRow = run.steps.find((s) => s.key === "design");
-
-    if (stepKey !== "analyze" && !(analyzeRow?.output || "").trim()) {
-        return errorResponse("请先完成「需求分析」步骤");
-    }
-    if (stepKey === "code" && !(designRow?.output || "").trim()) {
-        return errorResponse("请先完成「技术方案」步骤");
+    const prevs = prevSteps(template, stepKey);
+    for (const p of prevs) {
+        const row = run.steps.find((s) => s.key === p.key);
+        if (!(row?.output || "").trim()) {
+            return errorResponse(`请先完成「${p.title}」步骤`);
+        }
     }
 
     const editedOutput = body.editedOutput;
@@ -121,12 +141,27 @@ export async function POST(req: NextRequest) {
                         },
                     },
                 },
-                include: { steps: true },
+                include: { steps: { orderBy: { order: "asc" } } },
             });
             return NextResponse.json({ run, skipped: true });
         }
         return NextResponse.json({ run, skipped: true });
     }
+
+    const prev: Record<string, string> = {};
+    for (const p of prevs) {
+        const row = run.steps.find((s) => s.key === p.key);
+        prev[p.key] = row?.output || "";
+    }
+
+    const ctx = {
+        input: run.prompt,
+        prev,
+        framework: run.framework as Framework,
+    };
+
+    const promptText = def.buildPrompt(ctx);
+    const temperature = def.temperature ?? 0.6;
 
     await prisma.workflowRun.update({
         where: { id: run.id },
@@ -135,31 +170,20 @@ export async function POST(req: NextRequest) {
             steps: {
                 update: {
                     where: { runId_key: { runId: run.id, key: stepKey } },
-                    data: { status: "running", error: null, startedAt: new Date() },
+                    data: { status: "running", input: promptText, error: null, startedAt: new Date() },
                 },
             },
         },
     });
 
     try {
-        const ctx = {
-            prompt: run.prompt,
-            framework: run.framework as Framework,
-            analyze: analyzeRow?.output || "",
-            design: designRow?.output || "",
-        };
-
-        if (stepKey === "design" && analyzeRow?.userEdited && ctx.analyze) {
-            ctx.analyze = analyzeRow.output;
-        }
-
         const result = await chat(
             run.model,
             [
                 { role: "system", content: def.system },
-                { role: "user", content: def.buildPrompt(ctx) },
+                { role: "user", content: promptText },
             ],
-            { temperature: stepKey === "code" ? 0.3 : 0.6 }
+            { temperature }
         );
 
         const output = typeof result.text === "string" ? result.text.trim() : "";
@@ -182,18 +206,23 @@ export async function POST(req: NextRequest) {
                     },
                 },
             },
-            include: { steps: true },
+            include: { steps: { orderBy: { order: "asc" } } },
         });
 
         const allDone = updated.steps.every((s) => s.status === "done" || s.status === "edited");
-        if (allDone) {
+        const idx = stepIndexOf(template, stepKey);
+        const isLast = idx === template.steps.length - 1;
+
+        if (allDone || isLast) {
             await prisma.workflowRun.update({
                 where: { id: run.id },
                 data: { status: "done" },
             });
         }
 
-        return NextResponse.json({ run: { ...updated, status: allDone ? "done" : "running" } });
+        return NextResponse.json({
+            run: { ...updated, status: allDone || isLast ? "done" : "running" },
+        });
     } catch (err) {
         const message = err instanceof ModelError ? err.message : "步骤执行失败";
         const details = err instanceof ModelError ? err.details : String(err);

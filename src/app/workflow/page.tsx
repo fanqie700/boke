@@ -8,7 +8,7 @@ import {
     SandpackCodeEditor,
     SandpackPreview,
 } from "@codesandbox/sandpack-react";
-import { STEPS, type StepKey } from "@/lib/workflow";
+import { TEMPLATES, getTemplate, type WorkflowTemplate } from "@/lib/workflow";
 import { buildSandpackFiles, getEntryFile, isAppEntry, parseGeneratedFiles } from "@/lib/sandpack";
 import type { Framework } from "@/types/agent";
 
@@ -27,6 +27,7 @@ interface RunRow {
     id: string;
     title: string;
     prompt: string;
+    template: string;
     framework: string;
     model: string;
     status: string;
@@ -63,6 +64,8 @@ function getClientId() {
 export default function WorkflowPage() {
     const [prompt, setPrompt] = useState("");
     const [framework, setFramework] = useState("react-vite");
+    const [templateId, setTemplateId] = useState(TEMPLATES[0].id);
+    const tpl: WorkflowTemplate = getTemplate(templateId);
     const [runs, setRuns] = useState<RunRow[]>([]);
     const [activeRun, setActiveRun] = useState<RunRow | null>(null);
     const [loading, setLoading] = useState(false);
@@ -110,7 +113,7 @@ export default function WorkflowPage() {
     const startWorkflow = async () => {
         const p = prompt.trim();
         if (!p) {
-            setMessage({ type: "error", text: "请先描述你想做的应用" });
+            setMessage({ type: "error", text: `请先填写「${tpl.inputLabel}」` });
             return;
         }
         setLoading(true);
@@ -123,7 +126,7 @@ export default function WorkflowPage() {
             const res = await fetch("/api/workflow/run", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ prompt: p, framework, clientId }),
+                body: JSON.stringify({ prompt: p, template: templateId, framework, clientId }),
             });
             const data = await res.json();
             if (!res.ok) {
@@ -139,7 +142,7 @@ export default function WorkflowPage() {
         }
     };
 
-    const runStep = async (key: StepKey) => {
+    const runStep = async (key: string) => {
         if (!activeRun) return;
         setLoadingStep(key);
         setMessage(null);
@@ -190,7 +193,7 @@ export default function WorkflowPage() {
         }
     };
 
-    const saveEdit = async (key: StepKey) => {
+    const saveEdit = async (key: string) => {
         if (!activeRun) return;
         setLoadingStep(key);
         try {
@@ -240,8 +243,18 @@ export default function WorkflowPage() {
         activeRun &&
         activeRun.steps.every((s) => s.status === "done" || s.status === "edited");
 
-    const codeOutput = stepOf("code")?.output || "";
-    const generatedFiles = codeOutput.includes("<file") ? parseGeneratedFiles(codeOutput) : [];
+    const fileStep = activeRun?.steps
+        .slice()
+        .reverse()
+        .find((s) => s.output.includes("<file path="));
+
+    const supportsPreview =
+        !!activeRun &&
+        (activeRun.template === "code-gen" || activeRun.template === "code-review") &&
+        activeRun.framework === "react-vite";
+
+    const generatedFiles =
+        fileStep && supportsPreview ? parseGeneratedFiles(fileStep.output) : [];
     const fw = (activeRun?.framework || "react-vite") as Framework;
     const sandpackFiles = generatedFiles.length > 0 ? buildSandpackFiles(fw, generatedFiles) : null;
     const entryFile = generatedFiles.length > 0 ? getEntryFile(fw, generatedFiles) : undefined;
@@ -275,27 +288,80 @@ export default function WorkflowPage() {
 
                 {!activeRun && (
                     <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900 md:p-5">
+                        <div className="mb-2 flex items-center justify-between">
+                            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                                选择工作流
+                            </span>
+                            <span className="text-xs text-gray-400 dark:text-gray-500">
+                                {tpl.steps.length} 个步骤
+                            </span>
+                        </div>
+                        <div className="mb-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            {TEMPLATES.map((t) => {
+                                const on = t.id === templateId;
+                                return (
+                                    <button
+                                        key={t.id}
+                                        onClick={() => {
+                                            setTemplateId(t.id);
+                                            setMessage(null);
+                                        }}
+                                        className={`rounded-lg border p-3 text-left transition ${
+                                            on
+                                                ? "border-blue-500 bg-blue-50 dark:border-blue-500 dark:bg-blue-950"
+                                                : "border-gray-200 bg-white hover:border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-gray-600"
+                                        }`}
+                                    >
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-base">{t.icon}</span>
+                                            <span
+                                                className={`text-sm font-semibold ${
+                                                    on
+                                                        ? "text-blue-700 dark:text-blue-300"
+                                                        : "text-gray-900 dark:text-white"
+                                                }`}
+                                            >
+                                                {t.name}
+                                            </span>
+                                        </div>
+                                        <p className="mt-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+                                            {t.desc}
+                                        </p>
+                                        <p className="mt-2 text-[11px] text-gray-400 dark:text-gray-500">
+                                            {t.steps.map((x) => x.title).join(" → ")}
+                                        </p>
+                                    </button>
+                                );
+                            })}
+                        </div>
+
                         <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            描述你想做的应用
+                            {tpl.inputLabel}
                         </label>
                         <textarea
                             value={prompt}
                             onChange={(e) => setPrompt(e.target.value)}
-                            placeholder="例如：做一个番茄钟计时器，支持开始/暂停/重置，25 分钟倒计时，圆形进度条显示剩余时间"
-                            rows={4}
-                            maxLength={2000}
-                            className="w-full resize-none rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                            placeholder={tpl.inputPlaceholder}
+                            rows={5}
+                            maxLength={20000}
+                            className="w-full resize-none rounded-lg border border-gray-300 bg-white px-3 py-2 font-mono text-sm text-gray-900 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                         />
                         <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                            <select
-                                value={framework}
-                                onChange={(e) => setFramework(e.target.value)}
-                                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white sm:w-auto"
-                            >
-                                <option value="react-vite">React + Vite</option>
-                                <option value="nextjs">Next.js</option>
-                                <option value="vue-vite">Vue + Vite</option>
-                            </select>
+                            {tpl.supportsFramework ? (
+                                <select
+                                    value={framework}
+                                    onChange={(e) => setFramework(e.target.value)}
+                                    className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white sm:w-auto"
+                                >
+                                    <option value="react-vite">React + Vite</option>
+                                    <option value="nextjs">Next.js</option>
+                                    <option value="vue-vite">Vue + Vite</option>
+                                </select>
+                            ) : (
+                                <span className="text-xs text-gray-400 dark:text-gray-500">
+                                    该工作流不需要选择技术栈
+                                </span>
+                            )}
                             <button
                                 onClick={startWorkflow}
                                 disabled={loading || !prompt.trim()}
@@ -328,7 +394,7 @@ export default function WorkflowPage() {
 
                 {(activeRun || loading) && (
                     <div className="space-y-3">
-                        {STEPS.map((def, idx) => {
+                        {(activeRun ? getTemplate(activeRun.template) : tpl).steps.map((def, idx) => {
                             const row = stepOf(def.key);
                             const status = row?.status || "pending";
                             const isEditing = editing === def.key;
