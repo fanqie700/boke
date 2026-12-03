@@ -1,13 +1,35 @@
 {
-  "generatedAt": "2026-12-02T14:50:57.457Z",
-  "generatedAtLabel": "2026 年 12 月 2 日",
-  "count": 28,
+  "generatedAt": "2026-12-03T09:17:45.545Z",
+  "generatedAtLabel": "2026 年 12 月 3 日",
+  "count": 30,
   "releases": [
+    {
+      "date": "2026-12-03",
+      "dateLabel": "2026 年 12 月 3 日",
+      "rel": "今天",
+      "items": [
+        {
+          "hash": "eda0849",
+          "type": "feature",
+          "label": "新功能",
+          "text": "[workflow] 工作流模板化，新增代码审查/技术写作/需求评审模板"
+        }
+      ],
+      "counts": {
+        "feature": 1
+      }
+    },
     {
       "date": "2026-12-02",
       "dateLabel": "2026 年 12 月 2 日",
-      "rel": "今天",
+      "rel": "昨天",
       "items": [
+        {
+          "hash": "f3c814e",
+          "type": "feature",
+          "label": "新功能",
+          "text": "[workflow] 代码生成步骤接入 Sandpack 预览，可切换源码视图"
+        },
         {
           "hash": "5d07af0",
           "type": "chore",
@@ -100,15 +122,15 @@
         }
       ],
       "counts": {
+        "feature": 9,
         "chore": 3,
-        "feature": 8,
         "fix": 4
       }
     },
     {
       "date": "2026-12-01",
       "dateLabel": "2026 年 12 月 1 日",
-      "rel": "昨天",
+      "rel": "2 天前",
       "items": [
         {
           "hash": "b3b655c",
@@ -180,7 +202,7 @@
     {
       "date": "2026-11-30",
       "dateLabel": "2026 年 11 月 30 日",
-      "rel": "2 天前",
+      "rel": "3 天前",
       "items": [
         {
           "hash": "58a83d0",
