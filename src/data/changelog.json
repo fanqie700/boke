@@ -1,13 +1,55 @@
 {
-  "generatedAt": "2026-12-03T11:55:44.034Z",
+  "generatedAt": "2026-12-03T12:52:21.982Z",
   "generatedAtLabel": "2026 年 12 月 3 日",
-  "count": 31,
+  "count": 38,
   "releases": [
     {
       "date": "2026-12-03",
       "dateLabel": "2026 年 12 月 3 日",
       "rel": "今天",
       "items": [
+        {
+          "hash": "448d023",
+          "type": "feature",
+          "label": "新功能",
+          "text": "[vision] 新增图像描述/OCR/UI 分析三类视觉提示词"
+        },
+        {
+          "hash": "eaae203",
+          "type": "fix",
+          "label": "问题修复",
+          "text": "[auth] 配置 trustHost 修复生产环境 UntrustedHost 错误"
+        },
+        {
+          "hash": "bf86a65",
+          "type": "chore",
+          "label": "构建维护",
+          "text": "[changelog] 同步更新记录"
+        },
+        {
+          "hash": "f0471dd",
+          "type": "feature",
+          "label": "新功能",
+          "text": "[ui] 全站升级 SaaS 风格视觉与站点图标"
+        },
+        {
+          "hash": "9a5fa9d",
+          "type": "feature",
+          "label": "新功能",
+          "text": "[vision] 新增图片识别页面与视觉接口"
+        },
+        {
+          "hash": "aef763e",
+          "type": "feature",
+          "label": "新功能",
+          "text": "[chat] 拆分 Markdown/Sandpack 组件并支持输入框粘贴图片"
+        },
+        {
+          "hash": "25b84fb",
+          "type": "perf",
+          "label": "性能优化",
+          "text": "接口缓存与连接池预热，工作流页补骨架屏消除切页白屏"
+        },
         {
           "hash": "09e4dcd",
           "type": "chore",
@@ -22,8 +64,10 @@
         }
       ],
       "counts": {
-        "chore": 1,
-        "feature": 1
+        "feature": 5,
+        "fix": 1,
+        "chore": 2,
+        "perf": 1
       }
     },
     {
