@@ -1,13 +1,19 @@
 {
-  "generatedAt": "2026-12-03T09:17:45.545Z",
+  "generatedAt": "2026-12-03T11:55:44.034Z",
   "generatedAtLabel": "2026 年 12 月 3 日",
-  "count": 30,
+  "count": 31,
   "releases": [
     {
       "date": "2026-12-03",
       "dateLabel": "2026 年 12 月 3 日",
       "rel": "今天",
       "items": [
+        {
+          "hash": "09e4dcd",
+          "type": "chore",
+          "label": "构建维护",
+          "text": "[changelog] 同步工作流模板化更新记录"
+        },
         {
           "hash": "eda0849",
           "type": "feature",
@@ -16,6 +22,7 @@
         }
       ],
       "counts": {
+        "chore": 1,
         "feature": 1
       }
     },
