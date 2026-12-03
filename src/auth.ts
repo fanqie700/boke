@@ -2,7 +2,7 @@
  * @Description: 
  * @Author: didan
  * @Date: 2026-11-30 21:35:32
- * @LastEditTime: 2026-12-01 23:44:44
+ * @LastEditTime: 2026-12-03 19:48:02
  * @LastEditors: didan
  */
 // src/auth.ts
@@ -14,6 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { verifyPassword } from "@/lib/password";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  trustHost: true,
   adapter: PrismaAdapter(prisma),
   providers: [
     GitHub,
