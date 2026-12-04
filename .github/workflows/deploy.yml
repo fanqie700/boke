@@ -2,7 +2,7 @@ name: Deploy to Aliyun Server
 
 on:
   push:
-    branches: [ main ] # 当推送到 main 分支时触发
+    branches: [ main ]
 
 jobs:
   deploy:
@@ -17,21 +17,32 @@ jobs:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
+          # 🔥 核心修复：将超时时间延长到 30 分钟，防止拉代码/构建时超时
+          command_timeout: 30m
           script: |
-            # 1. 进入你的项目目录（根据你的实际情况调整路径）
+            # 开启错误即停止
+            set -e
+            
             cd /home/boke
             
-            # 2. 拉取最新代码
+            # 设置 Git 拉取超时为 60 秒，防止卡死
+            git config --global http.lowSpeedLimit 1000
+            git config --global http.lowSpeedTime 60
+            
+            echo "👉 正在拉取最新代码..."
             git pull origin main
             
-            # 3. 安装依赖（使用 ci 保证与 lock 文件一致）
-            npm ci
+            echo "👉 正在安装依赖..."
+            # 2G 内存跑 npm ci 可能非常吃力，建议用 npm install
+            npm install
             
-            # 4. 生成 Prisma 客户端（重要！代码更新后必须执行）
+            echo "👉 正在生成 Prisma 客户端..."
             npx prisma generate
             
-            # 5. 构建项目（保留你的 2G 内存限制）
+            echo "👉 正在构建项目..."
             NODE_OPTIONS="--max-old-space-size=2048" npm run build
             
-            # 6. 重启 PM2 进程，让新代码生效
+            echo "👉 正在重启 PM2..."
             pm2 restart yiming-blog
+            
+            echo "✅ 部署成功！"
