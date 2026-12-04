@@ -1,13 +1,31 @@
 {
-  "generatedAt": "2026-12-03T12:52:21.982Z",
-  "generatedAtLabel": "2026 年 12 月 3 日",
-  "count": 38,
+  "generatedAt": "2026-12-04T04:42:12.969Z",
+  "generatedAtLabel": "2026 年 12 月 4 日",
+  "count": 41,
   "releases": [
     {
       "date": "2026-12-03",
       "dateLabel": "2026 年 12 月 3 日",
-      "rel": "今天",
+      "rel": "昨天",
       "items": [
+        {
+          "hash": "112482d",
+          "type": "chore",
+          "label": "构建维护",
+          "text": "触发重新部署"
+        },
+        {
+          "hash": "969c860",
+          "type": "fix",
+          "label": "问题修复",
+          "text": "[workflow] 修正历史缓存类型为 RunRow，修复生产构建类型错误"
+        },
+        {
+          "hash": "f80a221",
+          "type": "chore",
+          "label": "构建维护",
+          "text": "[changelog] 同步本次提交记录"
+        },
         {
           "hash": "448d023",
           "type": "feature",
@@ -64,16 +82,16 @@
         }
       ],
       "counts": {
+        "chore": 4,
+        "fix": 2,
         "feature": 5,
-        "fix": 1,
-        "chore": 2,
         "perf": 1
       }
     },
     {
       "date": "2026-12-02",
       "dateLabel": "2026 年 12 月 2 日",
-      "rel": "昨天",
+      "rel": "2 天前",
       "items": [
         {
           "hash": "f3c814e",
@@ -181,7 +199,7 @@
     {
       "date": "2026-12-01",
       "dateLabel": "2026 年 12 月 1 日",
-      "rel": "2 天前",
+      "rel": "3 天前",
       "items": [
         {
           "hash": "b3b655c",
@@ -253,7 +271,7 @@
     {
       "date": "2026-11-30",
       "dateLabel": "2026 年 11 月 30 日",
-      "rel": "3 天前",
+      "rel": "4 天前",
       "items": [
         {
           "hash": "58a83d0",
