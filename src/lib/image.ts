@@ -33,7 +33,7 @@ export async function compressImageToDataUrl(
   }
 }
 
-function fitWithin(w: number, h: number, max: number) {
+export function fitWithin(w: number, h: number, max: number) {
   if (w <= max && h <= max) return { width: w, height: h };
   const ratio = w > h ? max / w : max / h;
   return { width: Math.round(w * ratio), height: Math.round(h * ratio) };
