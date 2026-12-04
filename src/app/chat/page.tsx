@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import React, { memo, useCallback } from "react";
 import { buildChatPrompt, type ChatRole } from "@/lib/prompts";
 import { peekCache, fetchCached } from "@/lib/use-cached-fetch";
+import { compressImageToDataUrl } from "@/lib/image";
 
 type Message = { role: "user" | "assistant"; content: string };
 type Session = { id: string; title: string };
@@ -100,6 +101,20 @@ export default function ChatPage() {
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editInput, setEditInput] = useState("");
   const [showScrollButtons, setShowScrollButtons] = useState({ top: false, bottom: false });
+
+  const WINDOW_SIZE = 30;
+  const WINDOW_THRESHOLD = 60;
+  const [visibleCount, setVisibleCount] = useState(WINDOW_SIZE);
+  const renderStart = messages.length > WINDOW_THRESHOLD ? Math.max(0, messages.length - visibleCount) : 0;
+  const userMsgIndexMap = (() => {
+    const map: number[] = [];
+    let count = 0;
+    for (let i = 0; i < messages.length; i++) {
+      map[i] = count;
+      if (messages[i].role === "user") count++;
+    }
+    return map;
+  })();
   
   const mainScrollRef = useRef<HTMLElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -178,6 +193,7 @@ export default function ChatPage() {
         const data = await res.json();
         if (!isSendingRef.current && Array.isArray(data)) {
           setMessages(data);
+          setVisibleCount(30);
         }
       } catch (err) {
         if (!isSendingRef.current) setMessages([]);
@@ -231,15 +247,17 @@ export default function ChatPage() {
     }
   };
 
-  const loadImageFile = useCallback((file: File) => {
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("图片大小不能超过 5MB");
+  const loadImageFile = useCallback(async (file: File) => {
+    if (file.size > 4 * 1024 * 1024) {
+      toast.error("图片大小不能超过 4MB");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (event) => setSelectedImage(event.target?.result as string);
-    reader.onerror = () => toast.error("图片读取失败");
-    reader.readAsDataURL(file);
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      setSelectedImage(dataUrl);
+    } catch {
+      toast.error("图片读取失败");
+    }
   }, []);
 
   const handlePaste = useCallback(
@@ -509,9 +527,17 @@ export default function ChatPage() {
   };
 
   const userQuestions = messages.filter(m => m.role === "user");
-  const scrollToMessage = (index: number) => {
-    const el = document.getElementById(`msg-anchor-${index}`);
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  const scrollToMessage = (targetUserIndex: number) => {
+    const targetMsgIndex = messages.findIndex((m, i) => m.role === "user" && userMsgIndexMap[i] === targetUserIndex);
+    if (targetMsgIndex === -1) return;
+    const need = messages.length - targetMsgIndex;
+    if (need > visibleCount) {
+      setVisibleCount(need);
+    }
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`msg-anchor-${targetUserIndex}`);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
   };
 
   return (
@@ -618,8 +644,20 @@ export default function ChatPage() {
               </div>
             )}
             
-            {messages.map((msg, index) => {
-              const userMsgIndex = messages.slice(0, index).filter(m => m.role === "user").length;
+            {renderStart > 0 && (
+              <div className="flex justify-center py-2">
+                <button
+                  onClick={() => setVisibleCount((c) => c + WINDOW_SIZE)}
+                  className="px-4 py-2 text-sm text-ink-muted hover:text-brand bg-surface border border-line rounded-full shadow-sm transition-colors"
+                >
+                  加载更早的 {Math.min(WINDOW_SIZE, renderStart)} 条消息（共 {messages.length} 条）
+                </button>
+              </div>
+            )}
+
+            {messages.slice(renderStart).map((msg, relIndex) => {
+              const index = renderStart + relIndex;
+              const userMsgIndex = userMsgIndexMap[index] ?? 0;
               const isLastMessage = index === messages.length - 1;
               return (
                 <div key={index} id={`msg-anchor-${userMsgIndex}`} className="scroll-mt-24">
