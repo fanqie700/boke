@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { toast } from "sonner";
 import dynamic from "next/dynamic";
+import { compressImageToDataUrl } from "@/lib/image";
 
 const ReactMarkdownDynamic = dynamic(() => import("@/components/MarkdownRender"), {
   loading: () => <div className="h-4 w-1/2 animate-pulse rounded bg-surface-muted" />,
@@ -33,7 +34,16 @@ const modes: { id: Mode; name: string; desc: string; icon: typeof ScanEye }[] = 
   { id: "ui", name: "界面还原", desc: "截图转代码", icon: LayoutTemplate },
 ];
 
-const MAX_SIZE = 6 * 1024 * 1024;
+const MAX_SIZE = 4 * 1024 * 1024;
+
+function errorMessageByStatus(status: number): string {
+  if (status === 413) return "图片太大，请换一张更小的图片或重新截图";
+  if (status === 429) return "识别请求过于频繁，请稍后再试";
+  if (status === 403) return "请先登录后使用图片识别";
+  if (status === 401) return "登录信息已过期，请重新登录";
+  if (status === 502 || status === 503 || status === 504) return "识别服务暂时繁忙，请稍后再试";
+  return "识别失败，请稍后重试";
+}
 
 export default function VisionPage() {
   const { status } = useSession();
@@ -51,23 +61,23 @@ export default function VisionPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
 
-  const handleFile = useCallback((file: File) => {
+  const handleFile = useCallback(async (file: File) => {
     if (!file.type.startsWith("image/")) {
       toast.error("请选择图片文件");
       return;
     }
     if (file.size > MAX_SIZE) {
-      toast.error("图片过大，请压缩到 6MB 以内");
+      toast.error("图片过大，请压缩到 4MB 以内");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setImage(typeof reader.result === "string" ? reader.result : null);
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      setImage(dataUrl);
       setFileName(file.name);
       setResult(null);
-    };
-    reader.onerror = () => toast.error("图片读取失败，请重试");
-    reader.readAsDataURL(file);
+    } catch {
+      toast.error("图片读取失败，请重试");
+    }
   }, []);
 
   const handlePaste = useCallback(
@@ -113,14 +123,18 @@ export default function VisionPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ image, question, mode }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        toast.error(data?.error || "识别失败，请稍后重试");
+        toast.error(data?.error || errorMessageByStatus(res.status));
+        return;
+      }
+      if (!data?.text) {
+        toast.error("识别结果为空，请稍后重试");
         return;
       }
       setResult(data.text);
     } catch {
-      toast.error("网络异常，请稍后重试");
+      toast.error("网络异常或服务器错误，请稍后重试");
     } finally {
       setLoading(false);
     }
