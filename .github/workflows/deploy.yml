@@ -11,38 +11,47 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Deploy to Server via SSH
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm install
+
+      - name: Build Project
+        run: |
+          npx prisma generate
+          npm run build
+
+      # 🔥 核心：将打包好的代码，直接传送到阿里云服务器
+      - name: Copy files to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          # 只传送源代码和打包生成的 .next 文件夹，不传本地庞大的 node_modules
+          source: ".next,public,prisma,src,package.json,package-lock.json,next.config.ts,prisma7.config.ts"
+          target: "/home/boke"
+          # 覆盖旧文件
+          overwrite: true
+
+      # 🔥 最后一步：登录服务器，重新启动服务
+      - name: Restart Server
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
-          # 🔥 核心修复：将超时时间延长到 30 分钟，防止拉代码/构建时超时
-          command_timeout: 30m
           script: |
-            # 开启错误即停止
-            set -e
-            
             cd /home/boke
-            
-            # 设置 Git 拉取超时为 60 秒，防止卡死
-            git config --global http.lowSpeedLimit 1000
-            git config --global http.lowSpeedTime 60
-            
-            echo "👉 正在拉取最新代码..."
-            git pull origin main
-            
-            echo "👉 正在安装依赖..."
-            # 2G 内存跑 npm ci 可能非常吃力，建议用 npm install
-            npm install
-            
-            echo "👉 正在生成 Prisma 客户端..."
+            echo "👉 正在更新生产环境依赖..."
+            # 安装必要的依赖，并生成 Prisma 客户端
+            npm install --omit=dev
             npx prisma generate
-            
-            echo "👉 正在构建项目..."
-            NODE_OPTIONS="--max-old-space-size=2048" npm run build
             
             echo "👉 正在重启 PM2..."
             pm2 restart yiming-blog
-            
-            echo "✅ 部署成功！"
+            echo "✅ 云端构建并部署成功！"
