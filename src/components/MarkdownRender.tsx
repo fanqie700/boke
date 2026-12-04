@@ -63,7 +63,7 @@ export interface MarkdownRenderProps {
   isUser?: boolean;
 }
 
-const MarkdownRender = memo(({ content, isUser }: MarkdownRenderProps) => (
+const MarkdownContent = memo(({ content, isUser }: MarkdownRenderProps) => (
   <ReactMarkdown
     remarkPlugins={[remarkGfm]}
     rehypePlugins={[rehypeHighlight]}
@@ -91,6 +91,45 @@ const MarkdownRender = memo(({ content, isUser }: MarkdownRenderProps) => (
     {content}
   </ReactMarkdown>
 ));
+MarkdownContent.displayName = "MarkdownContent";
+
+const splitBlocks = (content: string): string[] => {
+  const parts = content.split(/(\n\n+)/);
+  const blocks: string[] = [];
+  let current = "";
+  let inCodeFence = false;
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    if (i % 2 === 0) {
+      current += part;
+      const fences = (part.match(/```/g) || []).length;
+      if (fences % 2 === 1) inCodeFence = !inCodeFence;
+    } else {
+      if (inCodeFence) {
+        current += part;
+      } else {
+        if (current) blocks.push(current);
+        current = "";
+      }
+    }
+  }
+  if (current) blocks.push(current);
+  return blocks;
+};
+
+const MarkdownRender = memo(({ content, isUser }: MarkdownRenderProps) => {
+  const blocks = splitBlocks(content);
+  if (blocks.length <= 1) {
+    return <MarkdownContent content={content} isUser={isUser} />;
+  }
+  return (
+    <>
+      {blocks.map((block, i) => (
+        <MarkdownContent key={i} content={block} isUser={isUser} />
+      ))}
+    </>
+  );
+});
 MarkdownRender.displayName = "MarkdownRender";
 
 export default MarkdownRender;

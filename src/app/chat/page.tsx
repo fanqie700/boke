@@ -189,10 +189,10 @@ export default function ChatPage() {
   }, [currentSessionId]);
 
   useEffect(() => {
-    if (!loading && messages.length > 0) {
-       setTimeout(() => {
+    if (!loading && messages.length > 0 && isNearBottom()) {
+      setTimeout(() => {
         bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-       }, 100);
+      }, 100);
     }
   }, [messages.length]);
 
@@ -205,6 +205,13 @@ export default function ChatPage() {
   };
 
   const scrollToTop = () => mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+
+  const isNearBottom = () => {
+    const el = mainScrollRef.current;
+    if (!el) return false;
+    return el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+  };
+
   // 🔥 使用 requestAnimationFrame 优化滚动，避免阻塞主线程
   const scrollToBottom = () => {
     if (!mainScrollRef.current) return;
@@ -410,7 +417,7 @@ export default function ChatPage() {
           });
         }
         
-        if (showScrollButtons.bottom === false) scrollToBottom();
+        if (isNearBottom()) scrollToBottom();
       }
       loadSessions();
     } catch (error: any) {

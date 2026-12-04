@@ -143,18 +143,40 @@ export async function POST(req: Request) {
         : buildChatPrompt(role);
     apiMessages.push({ role: "system", content: finalSystemPrompt });
 
-    messages.forEach((msg: any, index: number) => {
+    const MAX_HISTORY_CHARS = 24000;
+    const buildMsg = (msg: any, index: number) => {
       if (index === messages.length - 1 && msg.role === "user" && imageDataUrl) {
-        apiMessages.push({
+        return {
           role: "user",
           content: [
             { type: "text", text: msg.content || "请分析这张图片" },
-            { type: "image_url", image_url: { url: imageDataUrl } }
-          ]
-        });
-      } else {
-        apiMessages.push({ role: msg.role, content: msg.content });
+            { type: "image_url", image_url: { url: imageDataUrl } },
+          ],
+        };
       }
+      return { role: msg.role, content: msg.content };
+    };
+
+    const textLen = (msg: any) =>
+      Array.isArray(msg.content)
+        ? msg.content.reduce((n: number, c: any) => n + (c.text?.length || 0), 0)
+        : (msg.content?.length || 0);
+
+    let keepFrom = 0;
+    let totalChars = 0;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      totalChars += textLen(messages[i]);
+      if (totalChars > MAX_HISTORY_CHARS) {
+        keepFrom = i + 1;
+        break;
+      }
+    }
+    while (keepFrom < messages.length && messages[keepFrom].role !== "user") {
+      keepFrom++;
+    }
+
+    messages.slice(keepFrom).forEach((msg: any, relIndex: number) => {
+      apiMessages.push(buildMsg(msg, keepFrom + relIndex));
     });
 
     if (proxyBody && !Array.isArray(proxyBody.messages)) {
@@ -198,29 +220,35 @@ export async function POST(req: Request) {
         if (!reader) return;
 
         let aiFullContent = "";
+        let buffer = "";
+        const encoder = new TextEncoder();
+
+        const flushLine = (line: string) => {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith("data: ")) return;
+          const data = trimmed.slice(6);
+          if (data === "[DONE]") return;
+          try {
+            const json = JSON.parse(data);
+            const content = json.choices?.[0]?.delta?.content || "";
+            if (content) {
+              aiFullContent += content;
+              controller.enqueue(encoder.encode(content));
+            }
+          } catch (e) {}
+        };
 
         try {
           while (true) {
             const { done, value } = await reader.read();
             if (done) break;
-            const chunk = decoder.decode(value, { stream: true });
-            const lines = chunk.split("\n").filter((line) => line.trim() !== "");
-
-            for (const line of lines) {
-              if (line.startsWith("data: ")) {
-                const data = line.slice(6);
-                if (data === "[DONE]") continue;
-                try {
-                  const json = JSON.parse(data);
-                  const content = json.choices[0]?.delta?.content || "";
-                  if (content) {
-                    aiFullContent += content;
-                    controller.enqueue(new TextEncoder().encode(content));
-                  }
-                } catch (e) {}
-              }
-            }
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop() ?? "";
+            for (const line of lines) flushLine(line);
           }
+          buffer += decoder.decode();
+          if (buffer.trim()) flushLine(buffer);
         } finally {
           controller.close();
           await prisma.message.create({
