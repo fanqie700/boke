@@ -1,13 +1,79 @@
 {
-  "generatedAt": "2026-12-04T05:02:20.418Z",
+  "generatedAt": "2026-12-04T08:07:26.893Z",
   "generatedAtLabel": "2026 年 12 月 4 日",
-  "count": 43,
+  "count": 54,
   "releases": [
     {
       "date": "2026-12-04",
       "dateLabel": "2026 年 12 月 4 日",
       "rel": "今天",
       "items": [
+        {
+          "hash": "acd93da",
+          "type": "fix",
+          "label": "问题修复",
+          "text": "[image] 拍照原图先压缩再校验体积"
+        },
+        {
+          "hash": "6ee8328",
+          "type": "feature",
+          "label": "新功能",
+          "text": "[app] 新增错误边界与 404 页面"
+        },
+        {
+          "hash": "47ce0b2",
+          "type": "test",
+          "label": "测试",
+          "text": "基于 node:test 建立单测基础"
+        },
+        {
+          "hash": "10fd27b",
+          "type": "fix",
+          "label": "问题修复",
+          "text": "[security] 会话接口增加归属校验与参数校验"
+        },
+        {
+          "hash": "9e55b91",
+          "type": "feature",
+          "label": "新功能",
+          "text": "删除自动化"
+        },
+        {
+          "hash": "f811fab",
+          "type": "fix",
+          "label": "问题修复",
+          "text": "build on github actions and scp to server"
+        },
+        {
+          "hash": "ef42073",
+          "type": "fix",
+          "label": "问题修复",
+          "text": "add timeout config"
+        },
+        {
+          "hash": "042a9a3",
+          "type": "chore",
+          "label": "其他更新",
+          "text": "add github actions for auto deployment"
+        },
+        {
+          "hash": "c30222c",
+          "type": "perf",
+          "label": "性能优化",
+          "text": "[chat] 消息列表渐进窗口化渲染并复用图片压缩"
+        },
+        {
+          "hash": "17918ed",
+          "type": "chore",
+          "label": "构建维护",
+          "text": "[changelog] 同步最新提交记录"
+        },
+        {
+          "hash": "ac24ed6",
+          "type": "fix",
+          "label": "问题修复",
+          "text": "[vision] 修复拍照上传后识别报网络错误"
+        },
         {
           "hash": "486223b",
           "type": "chore",
@@ -22,8 +88,11 @@
         }
       ],
       "counts": {
-        "chore": 1,
-        "perf": 1
+        "fix": 5,
+        "feature": 2,
+        "test": 1,
+        "chore": 3,
+        "perf": 2
       }
     },
     {
