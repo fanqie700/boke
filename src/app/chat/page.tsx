@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import React, { memo, useCallback } from "react";
 import { buildChatPrompt, type ChatRole } from "@/lib/prompts";
 import { peekCache, fetchCached } from "@/lib/use-cached-fetch";
-import { compressImageToDataUrl } from "@/lib/image";
+import { compressImageToDataUrl, estimateDataUrlBytes } from "@/lib/image";
 
 type Message = { role: "user" | "assistant"; content: string };
 type Session = { id: string; title: string };
@@ -251,12 +251,13 @@ export default function ChatPage() {
   };
 
   const loadImageFile = useCallback(async (file: File) => {
-    if (file.size > 4 * 1024 * 1024) {
-      toast.error("图片大小不能超过 4MB");
-      return;
-    }
+    const maxBytes = 4 * 1024 * 1024;
     try {
-      const dataUrl = await compressImageToDataUrl(file);
+      const dataUrl = await compressImageToDataUrl(file, 1568, 0.8, maxBytes);
+      if (estimateDataUrlBytes(dataUrl) > maxBytes) {
+        toast.error("图片过大，请换一张更小的图片");
+        return;
+      }
       setSelectedImage(dataUrl);
     } catch {
       toast.error("图片读取失败");

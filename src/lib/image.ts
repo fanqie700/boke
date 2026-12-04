@@ -1,31 +1,63 @@
 const DEFAULT_MAX_DIMENSION = 1568;
 const DEFAULT_QUALITY = 0.8;
+const DEFAULT_MAX_BYTES = 4 * 1024 * 1024;
+
+export function estimateDataUrlBytes(dataUrl: string): number {
+  const comma = dataUrl.indexOf(",");
+  if (comma === -1) return 0;
+  const base64 = dataUrl.slice(comma + 1);
+  const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;
+  return Math.max(0, Math.floor((base64.length * 3) / 4) - padding);
+}
 
 export async function compressImageToDataUrl(
   file: File | Blob,
   maxDimension = DEFAULT_MAX_DIMENSION,
-  quality = DEFAULT_QUALITY
+  quality = DEFAULT_QUALITY,
+  maxBytes = DEFAULT_MAX_BYTES
 ): Promise<string> {
   const objectUrl = URL.createObjectURL(file);
   try {
     const img = await loadImage(objectUrl);
-    const { width, height } = fitWithin(img.naturalWidth, img.naturalHeight, maxDimension);
 
-    if (img.naturalWidth <= maxDimension && img.naturalHeight <= maxDimension) {
+    if (
+      img.naturalWidth <= maxDimension &&
+      img.naturalHeight <= maxDimension &&
+      file.size <= maxBytes
+    ) {
       return await readAsDataUrl(file);
     }
 
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return await readAsDataUrl(file);
+    let dimension = maxDimension;
+    let currentQuality = quality;
+    let dataUrl = "";
 
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, width, height);
-    ctx.drawImage(img, 0, 0, width, height);
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const { width, height } = fitWithin(img.naturalWidth, img.naturalHeight, dimension);
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return await readAsDataUrl(file);
 
-    return canvas.toDataURL("image/jpeg", quality);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+
+      dataUrl = canvas.toDataURL("image/jpeg", currentQuality);
+      if (estimateDataUrlBytes(dataUrl) <= maxBytes) {
+        return dataUrl;
+      }
+
+      if (currentQuality > 0.5) {
+        currentQuality = Math.max(0.5, currentQuality - 0.15);
+      } else {
+        dimension = Math.round(dimension * 0.75);
+        currentQuality = 0.7;
+      }
+    }
+
+    return dataUrl;
   } catch {
     return await readAsDataUrl(file);
   } finally {

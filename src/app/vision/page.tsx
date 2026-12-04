@@ -5,7 +5,7 @@ import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { toast } from "sonner";
 import dynamic from "next/dynamic";
-import { compressImageToDataUrl } from "@/lib/image";
+import { compressImageToDataUrl, estimateDataUrlBytes } from "@/lib/image";
 
 const ReactMarkdownDynamic = dynamic(() => import("@/components/MarkdownRender"), {
   loading: () => <div className="h-4 w-1/2 animate-pulse rounded bg-surface-muted" />,
@@ -66,12 +66,12 @@ export default function VisionPage() {
       toast.error("请选择图片文件");
       return;
     }
-    if (file.size > MAX_SIZE) {
-      toast.error("图片过大，请压缩到 4MB 以内");
-      return;
-    }
     try {
-      const dataUrl = await compressImageToDataUrl(file);
+      const dataUrl = await compressImageToDataUrl(file, 1568, 0.8, MAX_SIZE);
+      if (estimateDataUrlBytes(dataUrl) > MAX_SIZE) {
+        toast.error("图片过大，请换一张更小的图片");
+        return;
+      }
       setImage(dataUrl);
       setFileName(file.name);
       setResult(null);

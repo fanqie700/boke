@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { fitWithin } from "../src/lib/image";
+import { estimateDataUrlBytes, fitWithin } from "../src/lib/image";
 
 describe("fitWithin", () => {
   it("小于上限时原样返回", () => {
@@ -31,5 +31,33 @@ describe("fitWithin", () => {
 
   it("极小图不放大", () => {
     assert.deepEqual(fitWithin(10, 20, 1568), { width: 10, height: 20 });
+  });
+});
+
+describe("estimateDataUrlBytes", () => {
+  it("无逗号时返回 0", () => {
+    assert.equal(estimateDataUrlBytes("not-a-data-url"), 0);
+  });
+
+  it("空负载返回 0", () => {
+    assert.equal(estimateDataUrlBytes("data:image/jpeg;base64,"), 0);
+  });
+
+  it("无填充时按 3/4 换算", () => {
+    assert.equal(estimateDataUrlBytes("data:image/png;base64,AAAA"), 3);
+  });
+
+  it("单等号填充扣 1 字节", () => {
+    assert.equal(estimateDataUrlBytes("data:image/png;base64,AAA="), 2);
+  });
+
+  it("双等号填充扣 2 字节", () => {
+    assert.equal(estimateDataUrlBytes("data:image/png;base64,AA=="), 1);
+  });
+
+  it("对 4MB 边界给出准确判断", () => {
+    const max = 4 * 1024 * 1024;
+    const base64Len = Math.ceil(((max + 1) * 4) / 3);
+    assert.ok(estimateDataUrlBytes("data:image/jpeg;base64," + "A".repeat(base64Len)) > max);
   });
 });
