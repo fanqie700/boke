@@ -1,8 +1,31 @@
 {
-  "generatedAt": "2026-12-04T04:42:12.969Z",
+  "generatedAt": "2026-12-04T05:02:20.418Z",
   "generatedAtLabel": "2026 年 12 月 4 日",
-  "count": 41,
+  "count": 43,
   "releases": [
+    {
+      "date": "2026-12-04",
+      "dateLabel": "2026 年 12 月 4 日",
+      "rel": "今天",
+      "items": [
+        {
+          "hash": "486223b",
+          "type": "chore",
+          "label": "构建维护",
+          "text": "[changelog] 同步最新提交记录"
+        },
+        {
+          "hash": "cbb8a0a",
+          "type": "perf",
+          "label": "性能优化",
+          "text": "[chat] 优化流式输出平滑度与长上下文性能"
+        }
+      ],
+      "counts": {
+        "chore": 1,
+        "perf": 1
+      }
+    },
     {
       "date": "2026-12-03",
       "dateLabel": "2026 年 12 月 3 日",
