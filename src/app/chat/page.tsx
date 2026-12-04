@@ -188,7 +188,10 @@ export default function ChatPage() {
     const loadMessages = async () => {
       setFetchingHistory(true);
       try {
-        const res = await fetch(`/api/sessions/${currentSessionId}/messages`);
+        const cid = localStorage.getItem("ai_client_id");
+        const res = await fetch(
+          `/api/sessions/${currentSessionId}/messages${cid ? `?clientId=${cid}` : ""}`
+        );
         if (!res.ok) throw new Error("请求失败");
         const data = await res.json();
         if (!isSendingRef.current && Array.isArray(data)) {
@@ -361,7 +364,8 @@ export default function ChatPage() {
   const handleDelete = async (e: MouseEvent, id: string) => {
     e.stopPropagation();
     if (!confirm("确定要删除这个对话吗？")) return;
-    await fetch(`/api/sessions/${id}`, { method: "DELETE" });
+    const cid = localStorage.getItem("ai_client_id");
+    await fetch(`/api/sessions/${id}${cid ? `?clientId=${cid}` : ""}`, { method: "DELETE" });
     setSessions((prev) => prev.filter((s) => s.id !== id));
     if (currentSessionId === id) {
       setCurrentSessionId(null);
